@@ -57,5 +57,5 @@ vite.config.js                 multi-page build + static page plugin
 - **Branding**: the site is called "Brick Name Builder", not the original name, and uses its own favicon.
 - **Letter shapes**: the brick alphabet is an original design, so piece counts differ from the reference's.
 - **3D letters**: one row of letters per baseplate. At M and L, letters are 10 studs wide (the reference uses 7 and 14).
-- **No analytics, no affiliate IDs**: the shop button opens a plain Amazon search (amazon.com / .es / .de), and the privacy page says so.
+- **No analytics, no shop links**: the reference's Amazon affiliate button is left out; the build box only offers the PDF instructions.
 - **Not verifiable**: the reference's exact PDF and back-end behaviour could not be inspected. The booklet is an independent implementation.

@@ -171,7 +171,6 @@ export default {
       ['Aké údaje zbierame', '<p>Na používanie generátora nepotrebuješ účet ani osobné údaje. Stránka neobsahuje analytické ani reklamné skripty. Návrh aj PDF návod sa vytvárajú celé v tvojom prehliadači; meno, ktoré napíšeš, sa nikdy neposiela na server.</p>'],
       ['Čo nerobíme', '<ul><li>Nepredávame osobné údaje.</li><li>Nepoužívame reklamné sledovače.</li><li>Nepoužívame cookies.</li></ul>'],
       ['Lokálne úložisko', '<p>Stránka si môže v prehliadači (<code>localStorage</code>) uložiť zvolený jazyk, aby si ho pamätala. Je to funkčné nastavenie a nikdy sa nepoužíva na reklamu.</p>'],
-      ['Externé odkazy', '<p>Tlačidlo obchodu otvorí vyhľadávanie na Amazone v novej karte. Odtiaľ platia pravidlá ochrany súkromia Amazonu.</p>'],
       ['Tvoje práva', '<p>Keďže nespracúvame osobné údaje, nie je čo sprístupniť, opraviť ani vymazať. S otázkami otvor issue vo verejnom repozitári projektu.</p>'],
     ],
     nav: ['Generátor mien'],

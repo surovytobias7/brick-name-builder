@@ -169,7 +169,6 @@ export default {
       ['Qué datos recogemos', '<p>No pedimos cuenta ni datos personales para usar el generador. El sitio no incluye scripts de analítica ni de publicidad. El diseño y el PDF de instrucciones se generan por completo en tu navegador; el nombre que escribes no se envía a ningún servidor.</p>'],
       ['Qué no hacemos', '<ul><li>No vendemos datos personales.</li><li>No usamos rastreadores publicitarios.</li><li>No usamos cookies.</li></ul>'],
       ['Almacenamiento local', '<p>El sitio puede guardar tu idioma preferido en el navegador (<code>localStorage</code>) para recordarlo. Es un ajuste funcional, no se usa para publicidad.</p>'],
-      ['Enlaces externos', '<p>El botón de compra abre una búsqueda en Amazon en una pestaña nueva. A partir de ahí se aplica la política de privacidad de Amazon.</p>'],
       ['Tus derechos', '<p>Como no tratamos datos personales, no hay nada que consultar, rectificar o borrar. Si tienes dudas, abre una incidencia en el repositorio público del proyecto.</p>'],
     ],
     nav: ['Generador de nombres'],
