@@ -1,0 +1,25 @@
+{
+  "name": "brick-name-builder",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Free brick-style name generator: type a name and see it as a flat plate mosaic or 3D standing letters, with a piece inventory and PDF building instructions.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "dejavu-fonts-ttf": "^2.37.3",
+    "jspdf": "^4.2.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.6"
+  }
+}

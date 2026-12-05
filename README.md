@@ -1,0 +1,61 @@
+# Brick Name Builder
+
+Type a name and see it built from brick-style pieces, either as a **flat plate mosaic** on a baseplate or as **3D standing letters** you can spin. Each design comes with a piece inventory and a downloadable **building-instructions booklet (PDF)** in the style of a classic brick-set manual.
+
+Available in **English, Spanish and Slovak** (`/`, `/es.html`, `/sk.html`).
+
+> A from-scratch recreation of the look and features of [brickmyname.com](https://brickmyname.com/). The code, letter font, page copy and artwork are all original. LEGO® is a trademark of LEGO Juris A/S; this project is not associated with The LEGO Group.
+
+## Features
+
+- **Generator** (React): name input (A–Z, max 20 chars), 2D/3D view toggle, S/M/L size, 16×32 or 32×32 baseplate. Settings sync to the URL (`?name=LIAM&view=volume&size=l&plate=32x32`).
+- **Flat mosaic**: CSS-rendered plates with studs on a stud-grid baseplate. Long names spread over several baseplates.
+- **3D view** (three.js, lazy-loaded): instanced bricks and studs, soft shadows, drag to spin, scroll to zoom.
+- **Piece inventory**: counts per size and colour. Flat mosaics use only 1- and 2-stud plates; 3D letters use 2×N bricks with staggered joints, so no seam repeats on the next layer.
+- **Instruction booklet PDF** (jsPDF + canvas, lazy-loaded): cover render, numbered wordless steps with parts callouts and bag numbers per baseplate, the finished model, and a parts inventory with standard design IDs. Slovak PDFs embed DejaVu Sans for diacritics.
+- **Static SEO pages**, generated at build time from the same layout engine: 3 home pages, 48 name pages (8 names × flat/3D × 3 languages; 3D shown as an isometric SVG), popular-name galleries, building guides, privacy pages, 404, `sitemap.xml`, `robots.txt`.
+- Responsive from 360 px phones to desktop; respects `prefers-reduced-motion`.
+
+## Getting started
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # layout engine + page generation tests
+npm run build     # static site in dist/
+npm run preview   # serve dist/
+```
+
+`SITE_URL` (env) sets the absolute URL used for canonical links and the sitemap. It defaults to the GitHub Pages URL.
+
+## Project structure
+
+```
+index.html, es.html, sk.html   generator pages (SEO copy injected at build)
+src/
+  lib/font.js                  original 5×5 brick alphabet
+  lib/layout.js                layout engine: plates, bricks, packing, inventory
+  lib/volumeScene.js           three.js 3D view
+  lib/isoRender.js             canvas isometric renderer used by the PDF
+  lib/instructionsPdf.js       instruction booklet builder
+  i18n/                        UI strings (en/es/sk) + language detection
+  components/                  React UI
+site/
+  pages.js                     static page generator (Vite plugin input)
+  copy/{en,es,sk}.js           page copy per language
+  render.js                    static flat-mosaic markup + isometric SVG
+public/seo.css                 content-page styles
+vite.config.js                 multi-page build + static page plugin
+```
+
+## Deployment
+
+`.github/workflows/deploy.yml` tests, builds and publishes `dist/` to GitHub Pages on every push to `main`.
+
+## Differences from the reference site
+
+- **Branding**: the site is called "Brick Name Builder", not the original name, and uses its own favicon.
+- **Letter shapes**: the brick alphabet is an original design, so piece counts differ from the reference's.
+- **3D letters**: one row of letters per baseplate. At M and L, letters are 10 studs wide (the reference uses 7 and 14).
+- **No analytics, no affiliate IDs**: the shop button opens a plain Amazon search (amazon.com / .es / .de), and the privacy page says so.
+- **Not verifiable**: the reference's exact PDF and back-end behaviour could not be inspected. The booklet is an independent implementation.
