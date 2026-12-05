@@ -1,5 +1,5 @@
 // Original 5-row brick alphabet. "#" = filled stud cell, "." = empty.
-// Every glyph is 5 rows tall; most are 5 columns wide (I is 3).
+// Every glyph is 5 rows tall; most are 5 columns wide (I is 3, M is 7).
 export const GLYPHS = {
   A: ['.###.', '#...#', '#####', '#...#', '#...#'],
   B: ['####.', '#...#', '####.', '#...#', '####.'],
@@ -13,7 +13,9 @@ export const GLYPHS = {
   J: ['..###', '...#.', '...#.', '#..#.', '.##..'],
   K: ['#...#', '#..#.', '###..', '#..#.', '#...#'],
   L: ['#....', '#....', '#....', '#....', '#####'],
-  M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'],
+  // M is 7 wide so its V can be drawn with overlapping steps: it reads as a real M and,
+  // in 3D, every brick of the V rests on (or hangs from) another one.
+  M: ['##...##', '###.###', '#.###.#', '#.....#', '#.....#'],
   N: ['#...#', '##..#', '#.#.#', '#..##', '#...#'],
   O: ['.###.', '#...#', '#...#', '#...#', '.###.'],
   P: ['####.', '#...#', '####.', '#....', '#....'],
@@ -39,9 +41,9 @@ export const SPACE_COLS = 2;
 // are doubled, which keeps every glyph readable without a second font.
 const TALL_ROW_MAP = [0, 1, 1, 2, 3, 3, 4];
 
-// Wide 3D letters (M and L) double the outer columns: 5 → 7 columns (3 → 5 for I),
+// Wide 3D letters (sizes M and L) double the outer columns: 5 → 7 columns (3 → 5 for I, 7 → 9 for M),
 // which gives 2-stud-thick stems that stand up better.
-const WIDE_COL_MAP = { 5: [0, 0, 1, 2, 3, 4, 4], 3: [0, 0, 1, 2, 2] };
+const WIDE_COL_MAP = { 7: [0, 0, 1, 2, 3, 4, 5, 6, 6], 5: [0, 0, 1, 2, 3, 4, 4], 3: [0, 0, 1, 2, 2] };
 export const WIDE_BLANK_COLS = 7;
 
 export function glyphFor(char, tall = false, wide = false) {

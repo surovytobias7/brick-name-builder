@@ -20,8 +20,9 @@ export function nameStats(name, view, size = 'm', baseplate = 'auto') {
 /** One letter at each size, for the sizes table on the home pages. */
 export function sizeTable() {
   return ['s', 'm', 'l'].map((size) => {
-    const flat = layoutName('M', { view: 'flat', size });
-    const vol = layoutName('M', { view: 'volume', size });
+    // H is a standard 5-column letter (M is wider).
+    const flat = layoutName('H', { view: 'flat', size });
+    const vol = layoutName('H', { view: 'volume', size });
     const fw = spanOf(flat.plates[0].pieces);
     const vw = spanOf(vol.plates[0].pieces);
     return { size: size.toUpperCase(), flatStuds: fw, volStuds: vw, layers: vol.layers };
