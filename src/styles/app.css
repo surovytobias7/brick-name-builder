@@ -1,16 +1,32 @@
-/* ---------- Design tokens ---------- */
+/* ================================================================
+   Brick Name Builder — app styles
+   Ink + violet UI with orange highlights; bricks keep their colours.
+   Fonts (@font-face) live in public/seo.css, shared with static pages.
+   ================================================================ */
 :root {
-  --lego-yellow: #f2cd37;
+  --ink: #17142c;
+  --ink-2: #26214a;
+  --violet: #6246ea;
+  --violet-600: #4f33d6;
+  --violet-100: #e7e2ff;
+  --violet-50: #f3f0ff;
+  --orange: #ff8a3d;
+  --bg: #f6f5fb;
+  --surface: #ffffff;
+  --line: #e4e1f0;
+  --text: #1f1d33;
+  --muted: #6b6880;
+  --danger: #d0342c;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(23, 20, 44, 0.06), 0 8px 24px rgba(23, 20, 44, 0.06);
+  --font-display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
+  --font-body: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* brick colours used by the previews */
   --lego-red: #c91a09;
   --lego-blue: #0055bf;
-  --lego-white: #fff;
-  --lego-black: #05131d;
   --lego-green: #237841;
-  --background-color: #f5f5f5;
-  --baseplate-color: #e3e3e3;
-  --text: #333;
-  --muted: #666;
-  --mobile-gutter: 0.75rem;
+  --lego-yellow: #f2cd37;
+  --baseplate-color: #dcdee6;
 }
 
 *,
@@ -21,243 +37,409 @@
 
 body {
   margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-  background: linear-gradient(135deg, var(--background-color) 0, #fff 100%);
+  color: var(--text);
+  font-family: var(--font-body);
+  background: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
 
-h1 {
-  color: var(--text);
+button,
+input,
+select {
+  font: inherit;
 }
 
-/* ---------- Layout ---------- */
+/* ---------- Top bar ---------- */
 .app {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
-.main-content {
+.topbar {
+  color: #fff;
+  background-color: var(--ink);
+  background-image: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0 3px, transparent 3.5px);
+  background-size: 22px 22px;
+  border-bottom: 4px solid var(--violet);
+}
+
+.topbar__inner {
   display: flex;
-  flex: 1;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 1.1rem 1.5rem;
 }
 
-/* ---------- Header ---------- */
-.header {
-  position: relative;
-  padding: 2rem;
-  text-align: center;
-  background-color: var(--lego-yellow);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+.topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
 }
 
-.header-brand {
+.topbar__logo {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.topbar__name {
   margin: 0;
-  color: var(--text);
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
 }
 
-.header-tagline {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 1.2rem;
-}
-
-.language-switcher {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
+.topbar__tagline {
+  margin: 0.15rem 0 0;
+  color: #c9c2ff;
+  font-size: 0.95rem;
 }
 
 .language-switcher ul {
   display: flex;
-  gap: 0.25rem;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 3px;
   list-style: none;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
 }
 
 .language-switcher button {
-  min-width: 2.25rem;
-  padding: 0.35rem 0.5rem;
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.85);
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
+  min-width: 2.6rem;
+  padding: 0.35rem 0.7rem;
+  color: #d9d4ff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .language-switcher button:hover {
-  background: #fff;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .language-switcher button.active {
   color: #fff;
-  background: var(--text);
-  border-color: var(--text);
+  background: var(--violet);
 }
 
-/* ---------- Builder controls ---------- */
-.lego-builder {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-  width: 100%;
-  max-width: 800px;
-}
-
-.lego-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.lego-input {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.lego-input label {
-  color: var(--text);
-  font-size: 1.2rem;
-}
-
-.lego-input input {
-  padding: 1rem;
-  font: inherit;
-  font-size: 1.5rem;
-  text-transform: uppercase;
-  border: 3px solid var(--text);
-  border-radius: 8px;
-  transition: box-shadow 0.15s;
-}
-
-.lego-input input:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(242, 205, 55, 0.6);
-}
-
-.input-help {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.input-help--warn {
-  color: #9a5b00;
-}
-
-.size-selectors-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: end;
-  gap: 1rem;
-}
-
-.size-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.size-selector label,
-.size-selector__label {
-  color: var(--text);
-  font-size: 1.05rem;
-}
-
-.size-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.size-button,
-.size-select {
-  box-sizing: border-box;
-  color: var(--text);
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 700;
-  background-color: #fff;
-  border: 2px solid var(--text);
-  border-radius: 6px;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
-  cursor: pointer;
-  transition: background-color 0.15s, transform 0.1s, box-shadow 0.1s;
-}
-
-.size-button {
-  flex: 1;
-  padding: 0.5rem 0.75rem;
-}
-
-.size-button:hover,
-.size-select:hover {
-  background-color: #f4f4f4;
-}
-
-.size-button:active,
-.size-select:active {
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
-  transform: translateY(2px);
-}
-
-.size-button.active {
-  background-color: var(--lego-yellow);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
-}
-
-.size-button.active:active {
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
-}
-
-.size-button:focus-visible,
-.size-select:focus-visible {
-  outline: 3px solid var(--lego-blue);
+.language-switcher button:focus-visible {
+  outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
 
-.size-select {
+/* ---------- Studio layout ---------- */
+.studio {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
   width: 100%;
-  padding: 0.5rem 2rem 0.5rem 0.75rem;
-  appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, var(--text) 0), linear-gradient(135deg, var(--text) 50%, transparent 0);
-  background-position: right 0.9rem center, right 0.55rem center;
-  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 1.75rem 1.5rem 2.5rem;
+}
+
+.studio__panel {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.studio__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.card {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+/* ---------- Controls ---------- */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.controls .card__title {
+  margin-bottom: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.field__label {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field__help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.field__help--warn {
+  color: #a4550a;
+}
+
+.name-input {
+  position: relative;
+}
+
+.name-input input {
+  width: 100%;
+  padding: 0.85rem 3.6rem 0.85rem 1rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--violet-50);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.name-input input::placeholder {
+  color: #a9a3cc;
+  letter-spacing: 0.04em;
+}
+
+.name-input input:focus {
+  background: #fff;
+  border-color: var(--violet);
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(98, 70, 234, 0.15);
+}
+
+.name-input__count {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  color: #a9a3cc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--violet-50);
+  border-radius: 12px;
+}
+
+.segmented__option {
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.6rem;
+  color: var(--muted);
+  font-weight: 800;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+  touch-action: manipulation;
+}
+
+.segmented__option:hover {
+  color: var(--ink);
+}
+
+.segmented__option.is-active {
+  color: #fff;
+  background: var(--violet);
+  box-shadow: 0 2px 6px rgba(98, 70, 234, 0.35);
+}
+
+.segmented__option:active {
+  transform: scale(0.97);
+}
+
+.segmented__option:focus-visible,
+.select:focus-visible,
+.button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 2.2rem 0.5rem 0.9rem;
+  color: var(--ink);
+  font-weight: 700;
+  background-color: var(--violet-50);
+  background-image: linear-gradient(45deg, transparent 50%, var(--violet) 0), linear-gradient(135deg, var(--violet) 50%, transparent 0);
+  background-position: right 1rem center, right 0.65rem center;
+  background-size: 0.35rem 0.35rem;
   background-repeat: no-repeat;
+  border: 0;
+  border-radius: 12px;
+  appearance: none;
+  cursor: pointer;
 }
 
-/* ---------- Preview card ---------- */
-.lego-preview {
-  max-width: 100%;
-  margin: 2rem;
-  padding: 2rem;
-  overflow-x: auto;
-  background-color: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+/* ---------- Summary chips ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
 }
 
-.lego-preview-fallback {
-  min-height: 16rem;
-  margin: 0 0 0.6rem;
-  border-radius: 12px;
-  background: linear-gradient(90deg, #ececec, #f5f5f5 50%, #ececec);
+.summary__item {
+  padding: 0.75rem 0.6rem;
+  text-align: center;
+  background: var(--ink);
+  border-radius: 14px;
+}
+
+.summary__item dt {
+  color: #b7b0ec;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.summary__item dd {
+  margin: 0.25rem 0 0;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Build card ---------- */
+.build-card {
+  background: linear-gradient(160deg, #fff 0%, var(--violet-50) 100%);
+}
+
+.build-card .card__title {
+  margin-bottom: 0.4rem;
+}
+
+.build-card__hint {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.8rem 1rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.button--primary {
+  color: #fff;
+  background: var(--violet);
+  box-shadow: 0 4px 0 var(--violet-600);
+}
+
+.button--primary:hover {
+  background: #6d53f0;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--violet-600);
+}
+
+.button--primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--violet-600);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+  transform: none;
+}
+
+.build-card__status {
+  min-height: 1.2em;
+  margin: 0.6rem 0 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ---------- Preview ---------- */
+.preview__badge {
+  padding: 0.1rem 0.55rem;
+  color: var(--violet);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--violet-100);
+  border-radius: 999px;
+}
+
+.preview__loading {
+  min-height: 22rem;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #eeebfa, #f7f5ff 50%, #eeebfa);
   background-size: 200% 100%;
-  animation: lego-preview-shimmer 1.4s ease-in-out infinite;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
-@keyframes lego-preview-shimmer {
+@keyframes shimmer {
   0% {
     background-position: 100% 0;
   }
@@ -266,27 +448,34 @@ h1 {
   }
 }
 
-/* Flat mosaic */
+.flat-stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 1.5rem 1rem;
+  background-color: #f3f2f8;
+  background-image: linear-gradient(rgba(98, 70, 234, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(98, 70, 234, 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border-radius: 14px;
+}
+
 .lego-baseplate-container {
   max-width: 100%;
-  margin-bottom: 40px;
-  padding: 20px;
   overflow-x: auto;
-  border-radius: 8px;
 }
 
 .lego-baseplate-surface,
 .seo-lego-baseplate {
   position: relative;
   flex-shrink: 0;
-  margin: 0 auto 10px;
+  margin: 0 auto;
   background-color: var(--baseplate-color);
-  background-image: radial-gradient(circle at 50% 42%, hsla(0, 0%, 100%, 0.55) 0 16%, hsla(0, 0%, 100%, 0.18) 20%, transparent 26%),
-    radial-gradient(circle at 50% 56%, rgba(0, 0, 0, 0.26) 0 22%, transparent 28%),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.05) 1px, transparent 0), linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 0);
+  background-image: radial-gradient(circle at 50% 42%, hsla(0, 0%, 100%, 0.6) 0 16%, hsla(0, 0%, 100%, 0.18) 20%, transparent 26%),
+    radial-gradient(circle at 50% 56%, rgba(23, 20, 44, 0.22) 0 22%, transparent 28%);
   background-size: var(--stud-px, 10px) var(--stud-px, 10px);
-  border-radius: 5px;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(23, 20, 44, 0.08), 0 6px 14px rgba(23, 20, 44, 0.12);
 }
 
 .lego-plate,
@@ -308,24 +497,20 @@ h1 {
   }
 }
 
-/* 3D view */
 .lego-volume-scene {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   gap: 0.6rem;
-  max-width: 100%;
 }
 
 .lego-volume-viewport {
   position: relative;
   width: 100%;
-  min-height: 320px;
+  min-height: 340px;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: linear-gradient(180deg, #cfe6ff, #eaf4ff 55%, #f7fbff);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  background: radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #eeeaff 55%, #dcd5ff 100%);
+  border-radius: 14px;
   touch-action: none;
 }
 
@@ -344,7 +529,7 @@ h1 {
 .lego-volume-message {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   text-align: center;
 }
 
@@ -354,230 +539,128 @@ h1 {
 }
 
 .lego-volume-message--error {
-  color: var(--lego-red);
-  font-weight: 600;
+  color: var(--danger);
+  font-weight: 700;
 }
 
-/* ---------- Inventory + build box ---------- */
-.brick-inventory {
-  margin-top: 2rem;
-  padding: 20px;
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.brick-inventory h3 {
-  margin: 0 0 20px;
-  color: var(--text);
-  font-size: 1.4rem;
+/* ---------- Inventory ---------- */
+.inventory__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .inventory-item {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 8px;
-  border-bottom: 1px solid #eee;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  background: #faf9fe;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
-.piece-count {
-  min-width: 3rem;
-  color: var(--lego-blue);
-  font-weight: 700;
+.inventory-item__swatch {
+  flex-shrink: 0;
+  width: 26px;
+  height: 18px;
+  background-color: var(--swatch);
+  background-image: radial-gradient(circle at 30% 45%, rgba(255, 255, 255, 0.55) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 70% 45%, rgba(255, 255, 255, 0.55) 0 2.5px, transparent 3px);
+  border-radius: 4px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
 }
 
-.piece-description {
+.inventory-item__count {
+  min-width: 2.2rem;
+  color: var(--violet);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.inventory-item__label {
   color: var(--text);
-}
-
-.affiliate-build-box {
-  margin-bottom: 1.5rem;
-}
-
-.affiliate-build-divider {
-  height: 1px;
-  background: #e7e7e7;
-}
-
-.affiliate-build-content {
-  padding-bottom: 1.25rem;
-}
-
-.affiliate-build-content h4 {
-  margin: 0 0 1rem;
-  color: var(--text);
-  font-size: 1.1rem;
-}
-
-.affiliate-build-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.affiliate-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: 0.95rem 1.1rem;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-  border-radius: 10px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-
-.affiliate-button:hover {
-  transform: translateY(-1px);
-}
-
-button.affiliate-button {
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-button.affiliate-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-  transform: none;
-}
-
-.affiliate-button--primary {
-  color: #1f1f1f;
-  background: linear-gradient(135deg, #ffd24d, #ffbf1f);
-  border: 2px solid #f0b400;
-  box-shadow: 0 3px 0 rgba(161, 120, 0, 0.18);
-}
-
-.affiliate-button--primary:hover {
-  box-shadow: 0 4px 0 rgba(161, 120, 0, 0.2);
-}
-
-.affiliate-button--secondary {
-  color: var(--text);
-  background: #f7f7f7;
-  border: 1px solid #dcdcdc;
-}
-
-.affiliate-button--secondary:hover {
-  background: #f1f1f1;
-}
-
-.affiliate-build-status {
-  min-height: 1.2em;
-  margin: 0.5rem 0 0;
-  color: #b3261e;
-  font-size: 0.85rem;
-  text-align: center;
+  font-size: 0.9rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lego-plate,
-  .lego-preview-fallback {
+  .preview__loading {
     animation: none;
   }
 }
 
-/* ---------- Tablet / phone ---------- */
-@media (max-width: 768px) {
-  .main-content {
-    align-items: stretch;
-    padding: var(--mobile-gutter);
-    padding-bottom: max(var(--mobile-gutter), env(safe-area-inset-bottom));
+/* ---------- Tablet ---------- */
+@media (max-width: 960px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .header {
-    padding: max(0.75rem, env(safe-area-inset-top)) 1rem 1rem;
-  }
-
-  .header-brand {
-    font-size: 1.65rem;
-    line-height: 1.15;
-  }
-
-  .header-tagline {
-    font-size: 0.95rem;
-    line-height: 1.4;
-  }
-
-  /* Three language buttons would cover the title, so they sit above it on phones. */
-  .language-switcher {
+  .studio__panel {
     position: static;
-    margin-bottom: 0.6rem;
   }
 
-  .language-switcher ul {
-    justify-content: flex-end;
+  .studio__panel .controls {
+    order: 0;
   }
 
-  .lego-builder,
-  .lego-controls {
-    gap: 1.25rem;
+  .studio__panel .summary {
+    order: 1;
   }
 
-  .lego-input label {
+  .studio__panel .build-card {
+    order: 2;
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+  .topbar__inner {
+    flex-wrap: wrap;
+    padding: max(0.8rem, env(safe-area-inset-top)) 1rem 0.9rem;
+  }
+
+  .topbar__logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar__name {
+    font-size: 1.3rem;
+  }
+
+  .topbar__tagline {
+    font-size: 0.82rem;
+  }
+
+  .language-switcher {
+    margin-left: auto;
+  }
+
+  .studio {
+    gap: 1rem;
+    padding: 0.85rem 0.75rem max(1.5rem, env(safe-area-inset-bottom));
+  }
+
+  .card {
+    padding: 1rem;
+    border-radius: 16px;
+  }
+
+  .name-input input {
+    font-size: 1.2rem;
+  }
+
+  .summary__item dd {
     font-size: 1rem;
   }
 
-  .lego-input input {
-    width: 100%;
-    min-height: 3rem;
-    padding: 0.85rem 1rem;
-    font-size: 1.15rem;
-  }
-
-  .input-help {
-    font-size: 0.8rem;
-  }
-
-  .size-selectors-row {
-    grid-template-columns: auto auto minmax(0, 1fr);
-    gap: 0.6rem;
-  }
-
-  .size-selector label,
-  .size-selector__label {
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
-
-  .size-buttons {
-    gap: 0.3rem;
-  }
-
-  .size-button {
-    min-width: 2.75rem;
-    padding: 0.6rem 0.4rem;
-  }
-
-  .size-button,
-  .size-select {
-    min-height: 2.75rem;
-    font-size: 0.9rem;
-    touch-action: manipulation;
-  }
-
-  .size-select {
-    padding: 0.6rem 1.35rem 0.6rem 0.45rem;
-    background-position: right 0.6rem center, right 0.32rem center;
-    background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
-  }
-
-  .lego-preview {
-    margin: 0;
-    padding: 0.75rem;
-    border-radius: 10px;
-  }
-
-  .lego-baseplate-container {
-    margin-bottom: 1.25rem;
-    padding: 0.25rem 0;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+  .flat-stage {
+    padding: 0.75rem 0.25rem;
   }
 
   .lego-volume-viewport {
@@ -585,68 +668,13 @@ button.affiliate-button:disabled {
     aspect-ratio: 4 / 3;
   }
 
-  .brick-inventory {
-    margin-top: 1.5rem;
-    padding: 1rem;
-  }
-
-  .brick-inventory h3 {
-    margin-bottom: 0.75rem;
-    font-size: 1.15rem;
-  }
-
-  .inventory-item {
-    gap: 0.75rem;
-    padding: 0.65rem 0;
-    font-size: 0.95rem;
-  }
-
-  .piece-count {
-    min-width: 2.5rem;
-  }
-
-  .affiliate-build-content {
-    padding-bottom: 1rem;
-  }
-
-  .affiliate-build-content h4 {
-    margin-bottom: 0.85rem;
-    font-size: 1rem;
-  }
-
-  .affiliate-button {
-    padding: 0.85rem 1rem;
-    font-size: 0.95rem;
+  .inventory__grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
 @media (max-width: 380px) {
-  .header-brand {
-    font-size: 1.4rem;
-  }
-
-  .size-selectors-row {
-    gap: 0.4rem;
-  }
-
-  .size-selector label,
-  .size-selector__label {
-    font-size: 0.75rem;
-  }
-
-  .size-button {
-    min-width: 2.1rem;
-    padding: 0.6rem 0.25rem;
-    font-size: 0.85rem;
-  }
-
-  .size-select {
-    padding: 0.6rem 1.1rem 0.6rem 0.35rem;
-    font-size: 0.8rem;
-    background-position: right 0.5rem center, right 0.26rem center;
-  }
-
-  .lego-preview {
-    padding: 0.5rem;
+  .inventory__grid {
+    grid-template-columns: 1fr;
   }
 }

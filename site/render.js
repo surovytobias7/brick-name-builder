@@ -71,8 +71,8 @@ export function volumeSvg(model, label) {
   model.plates.forEach((plate, pi) => {
     const ox = plateX(pi);
     const segW = plate.w / (plate.segments ?? 1);
-    for (let s = 0; s < (plate.segments ?? 1); s++) box(ox + s * segW, segW, 0, PH, 0, depth, '#6a695e', 'rgba(0,0,0,.25)');
-    for (let d = depth - 1; d >= 0; d--) for (let x = 0; x < plate.w; x++) stud(ox + x, PH, d, '#6a695e');
+    for (let s = 0; s < (plate.segments ?? 1); s++) box(ox + s * segW, segW, 0, PH, 0, depth, '#a3a8b4', 'rgba(0,0,0,.25)');
+    for (let d = depth - 1; d >= 0; d--) for (let x = 0; x < plate.w; x++) stud(ox + x, PH, d, '#a3a8b4');
   });
   // Back rows first, then bottom layers, then left to right.
   const bricks = model.plates

@@ -61,3 +61,11 @@ test('static pages exist in all three languages', () => {
   }
   assert.match(homeHead('sk').seo, /Generátor mien LEGO/);
 });
+
+test('3D letter sizes: S 5x7, M 7x7, L 14x14 (studs x layers)', async () => {
+  const { sizeTable } = await import('../site/stats.js');
+  assert.deepEqual(
+    sizeTable().map((r) => [r.size, r.volStuds, r.layers]),
+    [['S', 5, 7], ['M', 7, 7], ['L', 14, 14]],
+  );
+});

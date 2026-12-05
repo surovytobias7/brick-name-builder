@@ -2,10 +2,12 @@
 // the copy never disagrees with the generator.
 import { layoutName, STUD_CM, BRICK_CM } from '../src/lib/layout.js';
 
+/** Width in studs actually covered by pieces (3D rows are centred on their strip). */
+const spanOf = (pieces) => (pieces.length ? Math.max(...pieces.map((p) => p.x + p.w)) - Math.min(...pieces.map((p) => p.x)) : 0);
+
 export function nameStats(name, view, size = 'm', baseplate = '16x32') {
   const model = layoutName(name, { view, size, baseplate });
-  const maxX = Math.max(0, ...model.plates[0].pieces.map((p) => p.x + p.w));
-  const widthCm = model.baseplateCount > 1 ? model.baseplateCount * model.bp.w * STUD_CM : maxX * STUD_CM;
+  const widthCm = model.baseplateCount > 1 ? model.baseplateCount * model.bp.w * STUD_CM : spanOf(model.plates[0].pieces) * STUD_CM;
   const bySize = Object.entries(model.bySize).sort((a, b) => b[1] - a[1]);
   const byColor = Object.entries(model.byColor).sort((a, b) => b[1] - a[1]);
   const perLetter = model.letters.map((l) => ({ char: l.char, count: l.pieces.length }));
@@ -18,8 +20,8 @@ export function sizeTable() {
   return ['s', 'm', 'l'].map((size) => {
     const flat = layoutName('M', { view: 'flat', size });
     const vol = layoutName('M', { view: 'volume', size });
-    const fw = Math.max(...flat.plates[0].pieces.map((p) => p.x + p.w));
-    const vw = Math.max(...vol.plates[0].pieces.map((p) => p.x + p.w));
+    const fw = spanOf(flat.plates[0].pieces);
+    const vw = spanOf(vol.plates[0].pieces);
     return { size: size.toUpperCase(), flatStuds: fw, volStuds: vw, layers: vol.layers };
   });
 }

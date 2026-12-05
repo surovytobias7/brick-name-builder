@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 
-/** "Build it in real life" box with the PDF instructions download. */
+/** "Build it" card with the PDF instructions download. */
 export default function BuildBox({ model }) {
   const { t } = useI18n();
   const [status, setStatus] = useState('idle');
@@ -24,19 +24,15 @@ export default function BuildBox({ model }) {
   };
 
   return (
-    <div className="affiliate-build-box">
-      <div className="affiliate-build-content">
-        <h4>{t.buildTitle}</h4>
-        <div className="affiliate-build-actions">
-          <button type="button" className="affiliate-button affiliate-button--secondary" onClick={download} disabled={status === 'busy'}>
-            {status === 'busy' ? t.instructionsGenerating : t.instructionsCta}
-          </button>
-          <p className="affiliate-build-status" role="status" aria-live="polite">
-            {status === 'error' ? t.instructionsError : status === 'need-name' ? t.instructionsNeedName : ''}
-          </p>
-        </div>
-      </div>
-      <div className="affiliate-build-divider" />
+    <div className="card build-card">
+      <h2 className="card__title">{t.buildTitle}</h2>
+      <p className="build-card__hint">{t.buildHint}</p>
+      <button type="button" className="button button--primary pdf-button" onClick={download} disabled={status === 'busy'}>
+        {status === 'busy' ? t.instructionsGenerating : t.instructionsCta}
+      </button>
+      <p className="build-card__status" role="status" aria-live="polite">
+        {status === 'error' ? t.instructionsError : status === 'need-name' ? t.instructionsNeedName : ''}
+      </p>
     </div>
   );
 }

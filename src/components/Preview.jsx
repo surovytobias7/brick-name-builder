@@ -4,18 +4,23 @@ import { useI18n } from '../i18n/I18nProvider.jsx';
 
 const VolumePreview = lazy(() => import('./VolumePreview.jsx'));
 
-export default function Preview({ model, children }) {
+export default function Preview({ model }) {
   const { t } = useI18n();
   return (
-    <div className="lego-preview" data-size={model.size} data-view={model.view}>
+    <div className="card preview" data-size={model.size} data-view={model.view}>
+      <h2 className="card__title">
+        {t.previewTitle}
+        <span className="preview__badge">{model.view === 'volume' ? '3D' : '2D'}</span>
+      </h2>
       {model.view === 'volume' ? (
-        <Suspense fallback={<div className="lego-preview-fallback" aria-label={t.loading3d} />}>
+        <Suspense fallback={<div className="preview__loading" aria-label={t.loading3d} />}>
           <VolumePreview model={model} />
         </Suspense>
       ) : (
-        <FlatPreview model={model} />
+        <div className="flat-stage">
+          <FlatPreview model={model} />
+        </div>
       )}
-      {children}
     </div>
   );
 }

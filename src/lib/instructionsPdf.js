@@ -9,6 +9,9 @@ const PAGE = { w: 297, h: 210 }; // A4 landscape, mm
 const STEP_BG = '#d6e4f1'; // pale blue step pages
 const CALLOUT_BG = '#ffffff';
 const INK = '#151515';
+const BRAND_INK = '#17142c';
+const BRAND_VIOLET = '#6246ea';
+const BRAND_ORANGE = '#ff8a3d';
 const PX_PER_MM = 8; // render resolution (~200 dpi)
 const ICON_MM_PER_STUD = 2.6;
 const PLATE_GAP = 3; // studs between baseplates in the final model render
@@ -207,9 +210,9 @@ function coverCanvas(boxes, wmm, hmm) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#2b6fc9');
-  g.addColorStop(0.62, '#8cc0f0');
-  g.addColorStop(1, '#e9f4fd');
+  g.addColorStop(0, '#4b33c9');
+  g.addColorStop(0.6, '#a596ff');
+  g.addColorStop(1, '#f1eeff');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -231,27 +234,30 @@ export async function buildInstructionsPdf(model, t) {
 
   // ---- Cover: full-bleed render with the name and piece count ----
   placeCanvas(doc, coverCanvas(fullScene(model), PAGE.w, PAGE.h - 30), { x: 0, y: 30, w: PAGE.w, h: PAGE.h - 30 });
-  fill(doc, '#f2cd37');
+  fill(doc, BRAND_INK);
   doc.rect(0, 0, PAGE.w, 30, 'F');
-  draw(doc, INK);
-  doc.setLineWidth(1.2);
-  doc.line(0, 30, PAGE.w, 30);
+  fill(doc, BRAND_VIOLET);
+  doc.rect(0, 30, PAGE.w, 1.6, 'F');
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);
-  text(doc, INK);
+  text(doc, '#ffffff');
   doc.text(name, 14, 20);
   doc.setFontSize(12);
+  text(doc, BRAND_ORANGE);
   doc.text(t.brand.toUpperCase(), PAGE.w - 14, 13, { align: 'right' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
+  text(doc, '#d9d4ff');
   doc.text(`${model.view === 'volume' ? t.pdfViewVolume : t.pdfViewFlat} · ${t.pdfSizeLabel} ${model.size.toUpperCase()}`, PAGE.w - 14, 21, { align: 'right' });
   // Piece-count badge, bottom right
   fill(doc, '#ffffff');
   draw(doc, INK);
   doc.setLineWidth(0.8);
+  draw(doc, BRAND_VIOLET);
   doc.roundedRect(PAGE.w - 52, PAGE.h - 30, 40, 18, 3, 3, 'FD');
   doc.setFont(FONT, 'bold');
   doc.setFontSize(20);
+  text(doc, BRAND_INK);
   doc.text(String(model.totalPieces), PAGE.w - 32, PAGE.h - 19.5, { align: 'center' });
   doc.setFontSize(8);
   doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
@@ -266,13 +272,13 @@ export async function buildInstructionsPdf(model, t) {
   doc.text(t.pdfTipsTitle, 20, 28);
   t.pdfTips.forEach((tip, i) => {
     const y = 48 + i * 22;
-    fill(doc, '#f2cd37');
-    draw(doc, INK);
+    fill(doc, BRAND_VIOLET);
+    draw(doc, BRAND_VIOLET);
     doc.setLineWidth(0.6);
     doc.circle(27, y - 2, 6, 'FD');
     doc.setFont(FONT, 'bold');
     doc.setFontSize(14);
-    text(doc, INK);
+    text(doc, '#ffffff');
     doc.text(String(i + 1), 27, y + 0.6, { align: 'center' });
     doc.setFont(FONT, 'normal');
     doc.setFontSize(13);
@@ -381,14 +387,17 @@ export async function buildInstructionsPdf(model, t) {
   // ---- Back cover ----
   doc.addPage();
   page += 1;
-  fill(doc, '#f2cd37');
+  fill(doc, BRAND_INK);
   doc.rect(0, 0, PAGE.w, PAGE.h, 'F');
+  fill(doc, BRAND_VIOLET);
+  doc.rect(0, PAGE.h / 2 + 8, PAGE.w, 1.6, 'F');
   doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
-  text(doc, INK);
+  text(doc, '#ffffff');
   doc.text(t.pdfFooter, PAGE.w / 2, PAGE.h / 2, { align: 'center' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(8);
+  text(doc, '#b7b0ec');
   doc.text(doc.splitTextToSize(t.pdfDisclaimer, 200), PAGE.w / 2, PAGE.h - 20, { align: 'center' });
 
   return doc;

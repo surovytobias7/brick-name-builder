@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Header from './components/Header.jsx';
 import Controls from './components/Controls.jsx';
 import Preview from './components/Preview.jsx';
+import Summary from './components/Summary.jsx';
+import BuildBox from './components/BuildBox.jsx';
 import Inventory from './components/Inventory.jsx';
 import { layoutName } from './lib/layout.js';
 import { readUrlState, writeUrlState } from './lib/urlState.js';
@@ -25,8 +27,8 @@ export default function App() {
   return (
     <div className="app">
       <Header />
-      <main id="main" className="main-content" aria-label={t.mainLabel}>
-        <div className="lego-builder">
+      <main id="main" className="studio" aria-label={t.mainLabel}>
+        <aside className="studio__panel">
           <Controls
             name={name}
             onName={setName}
@@ -37,10 +39,13 @@ export default function App() {
             baseplate={baseplate}
             onBaseplate={setBaseplate}
           />
-          <Preview model={model}>
-            <Inventory model={model} />
-          </Preview>
-        </div>
+          <Summary model={model} />
+          <BuildBox model={model} />
+        </aside>
+        <section className="studio__stage" aria-label={t.previewTitle}>
+          <Preview model={model} />
+          <Inventory model={model} />
+        </section>
       </main>
     </div>
   );

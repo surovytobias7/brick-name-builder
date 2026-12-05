@@ -54,8 +54,8 @@ vite.config.js                 multi-page build + static page plugin
 
 ## Differences from the reference site
 
-- **Branding**: the site is called "Brick Name Builder", not the original name, and uses its own favicon.
+- **Branding & design**: own name, logo and visual identity: dark ink + violet palette, Fredoka/Nunito fonts (self-hosted, SIL OFL, see `public/fonts`), a two-column "studio" layout with segmented controls, summary chips and a tile-based piece list. Only the features follow the reference.
 - **Letter shapes**: the brick alphabet is an original design, so piece counts differ from the reference's.
-- **3D letters**: one row of letters per baseplate. At M and L, letters are 10 studs wide (the reference uses 7 and 14).
+- **3D letters**: one continuous row on baseplates joined edge to edge; 5×7, 7×7 and 14×14 (studs × layers) at S, M and L.
 - **No analytics, no shop links**: the reference's Amazon affiliate button is left out; the build box only offers the PDF instructions.
 - **Not verifiable**: the reference's exact PDF and back-end behaviour could not be inspected. The booklet is an independent implementation.

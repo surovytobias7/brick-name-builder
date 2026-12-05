@@ -9,7 +9,7 @@ const STUD_R = 0.3;
 const STUD_H = 0.22;
 const SEAM = 0.04; // visible gap between neighbouring bricks
 const PLATE_GAP = 2; // studs between baseplates in the scene
-const BASEPLATE_COLOR = '#5d5c52';
+const BASEPLATE_COLOR = '#9da2ae';
 
 function material(color) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.02 });
