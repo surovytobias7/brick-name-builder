@@ -139,7 +139,7 @@ function namePage(lang, name, view) {
 <section class="seo-section" aria-labelledby="sizes"><h2 id="sizes">${t.h4}</h2><p>${t.p4}</p><table class="seo-table"><caption>${t.sizeCap}</caption><thead><tr>${t.cols
     .map((x) => `<th scope="col">${x}</th>`)
     .join('')}</tr></thead><tbody>${sizes
-    .map((x) => `<tr><th scope="row">${x.s.toUpperCase()}</th><td>${x.total}</td><td>${c.decimal(x.widthCm)} cm</td><td>${x.plates}</td></tr>`)
+    .map((x) => `<tr><th scope="row">${x.s.toUpperCase()}</th><td>${x.total}</td><td>${c.decimal(x.widthCm)} cm</td><td>${x.plate}</td></tr>`)
     .join('')}</tbody></table></section>
 <section class="seo-section" aria-labelledby="steps"><h2 id="steps">${t.h5}</h2><ol>${t.steps.map((s) => `<li>${s}</li>`).join('')}</ol></section>
 <section class="seo-section seo-view-switch" aria-labelledby="other"><h2 id="other">${t.otherH}</h2><p>${t.otherP}</p><p><a class="seo-view-switch__link" href="${namePath(lang, name, other)}">${t.otherCta}</a></p></section>

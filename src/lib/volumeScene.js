@@ -76,6 +76,8 @@ export function createVolumeScene(host) {
     let maxLayer = 0;
     let minX = Infinity;
     let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
 
     model.plates.forEach((plate, pi) => {
       const px = ox + model.plates.slice(0, pi).reduce((n, p) => n + p.w + PLATE_GAP, 0);
@@ -91,6 +93,8 @@ export function createVolumeScene(host) {
         const y0 = PLATE_H + b.z * BRICK_H;
         maxLayer = Math.max(maxLayer, b.z + 1);
         minX = Math.min(minX, px + b.x);
+        minZ = Math.min(minZ, oz + b.y);
+        maxZ = Math.max(maxZ, oz + b.y + b.h);
         maxX = Math.max(maxX, px + b.x + b.w);
         push(boxes, b.color, [px + b.x + b.w / 2, y0 + BRICK_H / 2, oz + b.y + b.h / 2, b.w - SEAM, BRICK_H - SEAM / 2, b.h - SEAM]);
         for (let x = 0; x < b.w; x++) {
@@ -110,22 +114,26 @@ export function createVolumeScene(host) {
       height: PLATE_H + maxLayer * BRICK_H,
       lettersW: hasLetters ? maxX - minX : totalW,
       centerX: hasLetters ? (minX + maxX) / 2 : 0,
+      centerZ: hasLetters ? (minZ + maxZ) / 2 : 0,
+      rowsDepth: hasLetters ? maxZ - minZ : model.bp.h,
     };
   }
 
-  function fit({ width, depth, height, lettersW, centerX }) {
+  function fit({ width, depth, height, lettersW, centerX, centerZ, rowsDepth }) {
     // Frame the letters (not the whole empty baseplate depth) so the name fills the view.
     // Fit the name's width to the horizontal FOV and its height to the vertical FOV.
     const halfW = Math.max(lettersW * 1.22, 14) / 2;
-    const halfH = Math.max(height * 2.2, 8) / 2;
+    const multiRow = rowsDepth > 4;
+    const halfH = Math.max(height * 2.2, multiRow ? rowsDepth * 1.3 + height : 8) / 2;
     const fovV = THREE.MathUtils.degToRad(camera.fov);
     const fovH = 2 * Math.atan(Math.tan(fovV / 2) * camera.aspect);
     const dist = Math.max(halfW / Math.tan(fovH / 2), halfH / Math.tan(fovV / 2)) + depth * 0.25;
-    const target = new THREE.Vector3(centerX, height * 0.42, 0);
+    const target = new THREE.Vector3(centerX, height * 0.42, centerZ);
     controls.target.copy(target);
     // Slightly above and in front, turned a little to show the depth of the letters.
     // Low, slightly-left three-quarter view, like looking at letters standing on a table.
-    const dir = new THREE.Vector3(-0.22, 0.3, 1).normalize();
+    // With several rows, look down more steeply so the back row is not hidden.
+    const dir = new THREE.Vector3(-0.22, multiRow ? 0.85 : 0.3, 1).normalize();
     camera.position.copy(target).addScaledVector(dir, dist);
     controls.minDistance = dist * 0.3;
     controls.maxDistance = dist * 2.5;
@@ -160,7 +168,7 @@ export function createVolumeScene(host) {
     group = built.group;
     scene.add(group);
     // Refit only when the footprint changes, so typing does not reset a rotated view.
-    const extent = `${built.width}x${built.depth}x${Math.round(built.height)}x${Math.round(built.lettersW / 4)}`;
+    const extent = `${built.width}x${built.depth}x${Math.round(built.height)}x${Math.round(built.lettersW / 4)}x${Math.round(built.rowsDepth)}`;
     if (firstFit || extent !== lastExtent) fit(built);
     lastExtent = extent;
     firstFit = false;

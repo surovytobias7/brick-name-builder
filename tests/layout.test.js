@@ -34,14 +34,15 @@ test('3D joints are staggered: no internal seam repeats on the next layer', () =
     const m = layoutVolume('MOW WHEN', size, '32x32');
     for (const plate of m.plates) {
       // An internal seam is where one brick ends and the next one in the same row starts.
+      // Keyed by letter row (y) too: on deep baseplates the name wraps into several rows.
       const seams = (layer) => {
         const row = plate.pieces.filter((p) => p.z === layer);
-        return new Set(row.filter((p) => row.some((q) => q.x === p.x + p.w)).map((p) => p.x + p.w));
+        return new Set(row.filter((p) => row.some((q) => q.y === p.y && q.x === p.x + p.w)).map((p) => `${p.y}:${p.x + p.w}`));
       };
       const top = Math.max(...plate.pieces.map((p) => p.z));
       for (let z = 0; z < top; z++) {
         const below = seams(z);
-        for (const x of seams(z + 1)) assert.ok(!below.has(x), `size ${size}: seam at x=${x} on layers ${z} and ${z + 1}`);
+        for (const x of seams(z + 1)) assert.ok(!below.has(x), `size ${size}: seam at row:x=${x} on layers ${z} and ${z + 1}`);
       }
     }
   }
@@ -74,4 +75,44 @@ test('custom booklet text drops emoji and respects the length limit', async () =
   const { cleanText, LIMITS } = await import('../src/lib/customText.js');
   assert.equal(cleanText('Všetko najlepšie 🎉!', 70), 'Všetko najlepšie !');
   assert.equal(cleanText('x'.repeat(900), LIMITS.note).length, LIMITS.note);
+});
+
+test('every design uses exactly one baseplate', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  for (const view of ['flat', 'volume']) {
+    const m = layoutName('TOBIAS', { view, size: 'auto', baseplate: '32x32' });
+    assert.equal(m.plates.length, 1);
+    assert.equal(m.inventory.find((i) => i.kind === 'baseplate').count, 1);
+    for (const p of m.plates[0].pieces) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= 32 && p.y + p.h <= 32);
+  }
+});
+
+test('too-small baseplate is reported with suggestions', async () => {
+  const { layoutName, suggestFixes } = await import('../src/lib/layout.js');
+  const m = layoutName('TOBIAS', { view: 'volume', size: 'l', baseplate: '16x32' });
+  assert.equal(m.fits, false);
+  assert.equal(m.totalPieces, 0);
+  const fix = suggestFixes('TOBIAS', { view: 'volume', size: 'l', baseplate: '16x32' });
+  assert.equal(fix.size, 'm');
+  assert.ok(layoutName('TOBIAS', { view: 'volume', size: 'l', baseplate: fix.baseplate }).fits);
+});
+
+test('auto size picks the largest letters that fit; custom baseplates work', async () => {
+  const { layoutName, plateSpec } = await import('../src/lib/layout.js');
+  assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x32' }).size, 'm');
+  // LIAM at L is 55 studs wide: too wide for one row on 48x48, fine on a custom 16x64.
+  assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '48x48' }).size, 'm');
+  assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x64' }).size, 'l');
+  const wide = layoutName('TOBIAS', { view: 'volume', size: 'm', baseplate: '16x48' });
+  assert.ok(wide.fits);
+  assert.equal(wide.lines, 1);
+  assert.equal(plateSpec('4x200'), null);
+});
+
+test('3D wraps into rows on a deep baseplate', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  const m = layoutName('TOBIAS', { view: 'volume', size: 'm', baseplate: '16x32' });
+  assert.ok(m.fits);
+  assert.equal(m.lines, 2);
+  assert.equal(new Set(m.plates[0].pieces.map((p) => p.y)).size, 2);
 });

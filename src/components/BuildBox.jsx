@@ -10,6 +10,10 @@ export default function BuildBox({ model }) {
   const hasCustom = Boolean(custom.dedication.trim() || custom.note.trim());
 
   const download = async () => {
+    if (!model.fits) {
+      setStatus('need-fit');
+      return;
+    }
     if (!model.hasPieces) {
       setStatus('need-name');
       return;
@@ -82,11 +86,17 @@ export default function BuildBox({ model }) {
         </div>
       </details>
 
-      <button type="button" className="button button--primary pdf-button" onClick={download} disabled={status === 'busy'}>
+      <button type="button" className="button button--primary pdf-button" onClick={download} disabled={status === 'busy' || !model.fits}>
         {status === 'busy' ? t.instructionsGenerating : t.instructionsCta}
       </button>
       <p className="build-card__status" role="status" aria-live="polite">
-        {status === 'error' ? t.instructionsError : status === 'need-name' ? t.instructionsNeedName : ''}
+        {status === 'error'
+          ? t.instructionsError
+          : status === 'need-name'
+            ? t.instructionsNeedName
+            : status === 'need-fit' || !model.fits
+              ? t.needFit
+              : ''}
       </p>
     </div>
   );

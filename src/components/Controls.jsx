@@ -1,10 +1,25 @@
 import React from 'react';
 import ToggleGroup from './ToggleGroup.jsx';
-import { BASEPLATES, SIZES } from '../lib/layout.js';
+import { BASEPLATES, SIZES, PLATE_MIN, PLATE_MAX } from '../lib/layout.js';
 import { isSupported } from '../lib/font.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 
-export default function Controls({ name, onName, view, onView, size, onSize, baseplate, onBaseplate }) {
+/** "16x32" → "16 × 32", the way baseplates are named (depth × width). */
+export const plateLabel = (key) => key.replace('x', ' × ');
+
+export default function Controls({
+  name,
+  onName,
+  view,
+  onView,
+  size,
+  resolvedSize,
+  onSize,
+  plateChoice,
+  onPlateChoice,
+  customPlate,
+  onCustomPlate,
+}) {
   const { t } = useI18n();
   const unsupported = [...new Set([...name].filter((c) => c !== ' ' && !isSupported(c)))];
 
@@ -47,25 +62,60 @@ export default function Controls({ name, onName, view, onView, size, onSize, bas
           { value: 'volume', label: '3D', title: t.volumeTitle },
         ]}
       />
+      <div className="field">
+        <label className="field__label" htmlFor="baseplate-select">
+          {t.baseplateLabel}
+        </label>
+        <select id="baseplate-select" className="select" value={plateChoice} onChange={(e) => onPlateChoice(e.target.value)}>
+          {Object.keys(BASEPLATES).map((k) => (
+            <option key={k} value={k}>
+              {plateLabel(k)}
+            </option>
+          ))}
+          <option value="custom">{t.customPlate}</option>
+        </select>
+        {plateChoice === 'custom' && (
+          <div className="plate-custom">
+            <label>
+              <span>{t.plateWidth}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={PLATE_MIN}
+                max={PLATE_MAX}
+                value={customPlate.w}
+                onChange={(e) => onCustomPlate({ ...customPlate, w: e.target.value })}
+              />
+            </label>
+            <span className="plate-custom__x" aria-hidden="true">
+              ×
+            </span>
+            <label>
+              <span>{t.plateDepth}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={PLATE_MIN}
+                max={PLATE_MAX}
+                value={customPlate.h}
+                onChange={(e) => onCustomPlate({ ...customPlate, h: e.target.value })}
+              />
+            </label>
+            <p className="field__help plate-custom__range">{t.plateRange(PLATE_MIN, PLATE_MAX)}</p>
+          </div>
+        )}
+      </div>
       <ToggleGroup
         id="size-label"
         label={t.sizeLabel}
         value={size}
         onChange={onSize}
-        options={SIZES.map((s) => ({ value: s, label: s.toUpperCase(), title: t.sizeTitles[s] }))}
+        options={[
+          // The size Auto picked is shown in the summary chip and the button tooltip.
+          { value: 'auto', label: t.sizeAuto, title: resolvedSize ? `${t.sizeAutoTitle}: ${resolvedSize.toUpperCase()}` : t.sizeAutoTitle },
+          ...SIZES.map((s) => ({ value: s, label: s.toUpperCase(), title: t.sizeTitles[s] })),
+        ]}
       />
-      <div className="field">
-        <label className="field__label" htmlFor="baseplate-select">
-          {t.baseplateLabel}
-        </label>
-        <select id="baseplate-select" className="select" value={baseplate} onChange={(e) => onBaseplate(e.target.value)}>
-          {Object.keys(BASEPLATES).map((k) => (
-            <option key={k} value={k}>
-              {k}
-            </option>
-          ))}
-        </select>
-      </div>
     </div>
   );
 }
