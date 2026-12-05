@@ -42,14 +42,15 @@ const FLAT_LENGTHS = { 1: [8, 6, 4, 3, 2, 1], 2: [10, 8, 6, 4, 3, 2, 1] };
  * 7-column wide alphabet is used. S = 5×7, M = 7×7, L = 14 studs × 14 layers.
  */
 const VOLUME_SCALE = { s: { x: 1, y: 1, wide: false }, m: { x: 1, y: 1, wide: true }, l: { x: 2, y: 2, wide: true } };
-const BRICK_LENGTHS = [6, 4, 3, 2, 1];
+/** 2xN bricks available for the walls (2x5, 2x7, 2x9 do not exist). */
+const BRICK_LENGTHS = [10, 8, 6, 4, 3, 2, 1];
 const VOLUME_DEPTH = 2;
 
 const GAP = 1; // studs between letters and between lines
 
 export const PART_NUMBERS = {
   plate: { '1x1': '3024', '1x2': '3023', '1x3': '3623', '1x4': '3710', '1x6': '3666', '1x8': '3460', '2x2': '3022', '2x3': '3021', '2x4': '3020', '2x6': '3795', '2x8': '3034', '2x10': '3832' },
-  brick: { '1x2': '3004', '2x2': '3003', '2x3': '3002', '2x4': '3001', '2x6': '2456' },
+  brick: { '1x2': '3004', '2x2': '3003', '2x3': '3002', '2x4': '3001', '2x6': '2456', '2x8': '3007', '2x10': '3006' },
 };
 
 /** Split a run into the fewest standard pieces (ties: prefer longer first piece). */
@@ -175,6 +176,55 @@ export function layoutFlat(name, size = 'm', baseplate = '16x32') {
 }
 
 /**
+ * Bricks for one standing letter, bottom layer first (x relative to the letter).
+ * Each run of a layer is split so that every brick covers a stud that has a brick
+ * directly below or above it (otherwise it would hang in the air), and so that its
+ * joints do not line up with the joints of the layer below (brick bond).
+ */
+function letterBricks(glyph, sc, rows, layers) {
+  const width = glyph[0].length * sc.x;
+  const filled = (layer, x) => {
+    if (layer < 0 || layer >= layers || x < 0 || x >= width) return false;
+    return glyph[rows - 1 - Math.floor(layer / sc.y)][Math.floor(x / sc.x)] === '#';
+  };
+  const out = [];
+  let seamsBelow = new Set();
+  for (let z = 0; z < layers; z++) {
+    const seams = new Set();
+    runsOf(glyph[rows - 1 - Math.floor(z / sc.y)]).forEach((run, ri) => {
+      const a = run.start * sc.x;
+      const len = run.len * sc.x;
+      // The bottom layer stands on the baseplate; above it a brick needs a brick under or over it.
+      const anchored = (x) => z === 0 || filled(z - 1, x) || filled(z + 1, x);
+      // best[i] = cheapest split of the first i studs: unsupported bricks cost most, then joints
+      // that repeat the layer below, then the number of bricks.
+      const best = new Array(len + 1).fill(null);
+      best[0] = { cost: 0, parts: [] };
+      for (let i = 0; i < len; i++) {
+        if (!best[i]) continue;
+        for (const l of BRICK_LENGTHS) {
+          const j = i + l;
+          if (j > len) continue;
+          let supported = false;
+          for (let x = a + i; x < a + j && !supported; x++) supported = anchored(x);
+          const seamClash = j < len && seamsBelow.has(a + j);
+          const cost = best[i].cost + (supported ? 0 : 1000) + (seamClash ? 10 : 0) + 1;
+          if (!best[j] || cost < best[j].cost) best[j] = { cost, parts: [...best[i].parts, l] };
+        }
+      }
+      let x = a;
+      for (const l of best[len].parts) {
+        out.push({ x, z, w: l, run: ri });
+        x += l;
+        if (x < a + len) seams.add(x);
+      }
+    });
+    seamsBelow = seams;
+  }
+  return out;
+}
+
+/**
  * Standing letters: 2-stud-deep walls of 2xN bricks with staggered joints, in ONE
  * row side by side on ONE baseplate. Only the bottom layer has to be on the plate:
  * the tops of the first and last letters (e.g. the bar of a T) may overhang the edges.
@@ -212,19 +262,8 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
       if (t.space) continue;
       const pieces = [];
       if (t.glyph) {
-        for (let layer = 0; layer < layers; layer++) {
-          const fontRow = rows - 1 - Math.floor(layer / sc.y);
-          runsOf(t.glyph[fontRow]).forEach((run, ri) => {
-            const color = colorAt(letterNo, layer, ri);
-            let parts = splitRun(run.len * sc.x, BRICK_LENGTHS);
-            // Brick bond: odd layers lay the same run in reverse order so seams never line up.
-            if (layer % 2 === 1) parts = parts.reverse();
-            let x = x0 + t.x + run.start * sc.x;
-            for (const len of parts) {
-              pieces.push({ kind: 'brick', x, y: z0, z: layer, w: len, h: VOLUME_DEPTH, color, letter: letters.length });
-              x += len;
-            }
-          });
+        for (const b of letterBricks(t.glyph, sc, rows, layers)) {
+          pieces.push({ kind: 'brick', x: x0 + t.x + b.x, y: z0, z: b.z, w: b.w, h: VOLUME_DEPTH, color: colorAt(letterNo, b.z, b.run), letter: letters.length });
         }
       }
       plate.pieces.push(...pieces);

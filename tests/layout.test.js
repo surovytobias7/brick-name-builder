@@ -103,16 +103,16 @@ test('short names are centred on the baseplate', async () => {
 
 test('3D: only the bottom layer must fit; letter tops may overhang the edges', async () => {
   const { layoutName } = await import('../src/lib/layout.js');
-  // T at L: 14-stud bar on a 2-stud stem. Two Ts need the stems + what lies between them.
+  // T at L: 14-stud bar on a 6-stud stem. Two Ts need the stems + what lies between them.
   const tt = layoutName('TT', { view: 'volume', size: 'l', baseplate: '16x16' });
-  assert.equal(tt.need.w, 17);
+  assert.equal(tt.need.w, 21);
   assert.equal(tt.fits, false);
-  const fits = layoutName('TT', { view: 'volume', size: 'l', baseplate: '16x17' });
+  const fits = layoutName('TT', { view: 'volume', size: 'l', baseplate: '16x21' });
   assert.ok(fits.fits);
   const bottom = fits.plates[0].pieces.filter((p) => p.z === 0);
-  for (const p of bottom) assert.ok(p.x >= 0 && p.x + p.w <= 17, 'bottom layer stays on the plate');
+  for (const p of bottom) assert.ok(p.x >= 0 && p.x + p.w <= 21, 'bottom layer stays on the plate');
   const all = fits.plates[0].pieces;
-  assert.ok(Math.min(...all.map((p) => p.x)) < 0 && Math.max(...all.map((p) => p.x + p.w)) > 17, 'bars overhang both edges');
+  assert.ok(Math.min(...all.map((p) => p.x)) < 0 && Math.max(...all.map((p) => p.x + p.w)) > 21, 'bars overhang both edges');
   // 2D has no overhang: everything lies on the plate.
   assert.equal(layoutName('TT', { view: 'flat', size: 'l', baseplate: '16x16' }).fits, false);
 });
@@ -130,8 +130,8 @@ test('too-small baseplate is reported with suggestions', async () => {
 
 test('auto size picks the largest letters that fit; custom baseplates work', async () => {
   const { layoutName, plateSpec } = await import('../src/lib/layout.js');
-  assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x32' }).size, 'm');
-  // LIAM at L stands on 59 studs (L and M have full-width bottoms): M on 48x48, L on a custom 16x64.
+  assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x32' }).size, 's');
+  // LIAM at L stands on 63 studs (L and M have full-width bottoms): M on 48x48, L on a custom 16x64.
   assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '48x48' }).size, 'm');
   assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x64' }).size, 'l');
   assert.equal(layoutName('TOBIAS', { view: 'volume', size: 'auto', baseplate: '16x48' }).size, 'm');
@@ -149,4 +149,15 @@ test('stored booklet texts: old format migrates, junk is cleaned', async () => {
   assert.deepEqual(junk.stepNotes, { 2: 'Pozor' });
   assert.equal(countCustom(junk), 2);
   assert.equal(countCustom(normalizeCustom(null)), 0);
+});
+
+test('3D: every brick of every letter is held (no floating bricks), all sizes', async () => {
+  const { layoutVolume } = await import('../src/lib/layout.js');
+  const { floatingBricks } = await import('../src/lib/stability.js');
+  for (const size of ['s', 'm', 'l']) {
+    for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      const m = layoutVolume(ch, size, '48x96');
+      assert.equal(floatingBricks(m.plates[0].pieces).length, 0, `${ch} at ${size.toUpperCase()} has floating bricks`);
+    }
+  }
 });
