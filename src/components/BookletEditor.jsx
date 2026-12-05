@@ -6,11 +6,42 @@ import { LIMITS, MAX_TIPS } from '../lib/customText.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 
 const THUMB_PX = 220;
+/** A text is saved (and the preview rebuilt) after this long without typing, or on blur. */
+const COMMIT_MS = 800;
+/** Background thumbnail refresh waits until the user has stopped typing for this long. */
+const TYPING_QUIET_MS = 1200;
 const sameMeta = (a, b) => a && b && a.type === b.type && (a.step ?? 0) === (b.step ?? 0);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const idle = () => new Promise((r) => (window.requestIdleCallback ? window.requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)));
 
-/** One labelled text input / textarea with a character counter. */
-function TextField({ id, label, value, placeholder, max, onChange, area = false, rows = 4 }) {
+/**
+ * One labelled text input / textarea with a character counter.
+ * Typing only updates the field itself (instant); the value is handed to `onChange`
+ * after a short pause or when the field loses focus, so the PDF preview is not
+ * rebuilt on every keystroke.
+ */
+function TextField({ id, label, value, placeholder, max, onChange, onTyping, area = false, rows = 4 }) {
   const Tag = area ? 'textarea' : 'input';
+  const [draft, setDraft] = useState(value);
+  const focused = useRef(false);
+  const timer = useRef(null);
+  const latest = useRef({ draft: value, value, onChange });
+  latest.current = { draft, value, onChange };
+
+  // Outside changes (reset buttons, another page) replace the draft unless the user is typing here.
+  useEffect(() => {
+    if (!focused.current) setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    clearTimeout(timer.current);
+    timer.current = null;
+    const { draft: d, value: v, onChange: change } = latest.current;
+    if (d !== v) change(d);
+  };
+  // Save a pending edit if the field disappears (page switch, dialog closed).
+  useEffect(() => () => timer.current && commit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
@@ -22,11 +53,25 @@ function TextField({ id, label, value, placeholder, max, onChange, area = false,
         {...(area ? { rows } : { type: 'text' })}
         maxLength={max}
         placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={draft}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onBlur={() => {
+          focused.current = false;
+          commit();
+        }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          latest.current.draft = next;
+          onTyping?.();
+          clearTimeout(timer.current);
+          timer.current = setTimeout(commit, COMMIT_MS);
+        }}
       />
       <span className="customize__count">
-        {value.length}/{max}
+        {draft.length}/{max}
       </span>
     </div>
   );
@@ -51,6 +96,10 @@ export default function BookletEditor({ model, customApi, onClose }) {
   const genRef = useRef(0);
   const dialogRef = useRef(null);
   const stageRef = useRef(null);
+  const typingAt = useRef(0);
+  const onTyping = () => {
+    typingAt.current = performance.now();
+  };
 
   const defaults = useMemo(
     () => ({
@@ -91,10 +140,18 @@ export default function BookletEditor({ model, customApi, onClose }) {
         if (gen !== genRef.current) return;
         setLarge(largeUrl);
         setBusy(false);
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const thumb = await renderPage(pdf, i, THUMB_PX);
+        // Thumbnails: the current page first, the rest in idle time and never while typing.
+        const order = [current + 1, ...Array.from({ length: pdf.numPages }, (_, i) => i + 1).filter((n) => n !== current + 1)];
+        for (const n of order) {
+          while (performance.now() - typingAt.current < TYPING_QUIET_MS) {
+            await sleep(250);
+            if (gen !== genRef.current) return;
+          }
+          await idle();
           if (gen !== genRef.current) return;
-          setPages((old) => old.map((p, j) => (j === i - 1 ? { ...p, thumb } : p)));
+          const thumb = await renderPage(pdf, n, THUMB_PX);
+          if (gen !== genRef.current) return;
+          setPages((old) => old.map((p, j) => (j === n - 1 ? { ...p, thumb } : p)));
         }
       } catch (err) {
         // Errors from a preview that has already been replaced are expected; ignore them.
@@ -105,7 +162,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
       } finally {
         if (gen === genRef.current) setBusy(false);
       }
-    }, 450);
+    }, 120);
     return () => clearTimeout(timer);
   }, [model, t, custom]);
 
@@ -168,9 +225,9 @@ export default function BookletEditor({ model, customApi, onClose }) {
     case 'cover':
       fields = (
         <>
-          <TextField id="ed-cover-title" label={t.fieldTitle} value={custom.coverTitle} placeholder={defaults.coverTitle} max={LIMITS.coverTitle} onChange={(v) => set('coverTitle', v)} />
-          <TextField id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={defaults.coverSubtitle} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
-          <TextField id="ed-dedication" label={t.dedicationLabel} value={custom.dedication} placeholder={t.dedicationPlaceholder} max={LIMITS.dedication} onChange={(v) => set('dedication', v)} />
+          <TextField onTyping={onTyping} id="ed-cover-title" label={t.fieldTitle} value={custom.coverTitle} placeholder={defaults.coverTitle} max={LIMITS.coverTitle} onChange={(v) => set('coverTitle', v)} />
+          <TextField onTyping={onTyping} id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={defaults.coverSubtitle} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
+          <TextField onTyping={onTyping} id="ed-dedication" label={t.dedicationLabel} value={custom.dedication} placeholder={t.dedicationPlaceholder} max={LIMITS.dedication} onChange={(v) => set('dedication', v)} />
           {!custom.noteEnabled && (
             <button type="button" className="editor__add" onClick={addNotePage}>
               {t.notePageAdd}
@@ -184,8 +241,8 @@ export default function BookletEditor({ model, customApi, onClose }) {
     case 'note':
       fields = (
         <>
-          <TextField id="ed-note-title" label={t.fieldTitle} value={custom.noteTitle} placeholder={defaults.noteTitle} max={LIMITS.noteTitle} onChange={(v) => set('noteTitle', v)} />
-          <TextField id="ed-note" label={t.fieldText} value={custom.note} placeholder={t.notePlaceholder} max={LIMITS.note} onChange={(v) => set('note', v)} area rows={8} />
+          <TextField onTyping={onTyping} id="ed-note-title" label={t.fieldTitle} value={custom.noteTitle} placeholder={defaults.noteTitle} max={LIMITS.noteTitle} onChange={(v) => set('noteTitle', v)} />
+          <TextField onTyping={onTyping} id="ed-note" label={t.fieldText} value={custom.note} placeholder={t.notePlaceholder} max={LIMITS.note} onChange={(v) => set('note', v)} area rows={8} />
           <button type="button" className="editor__remove" onClick={removeNotePage}>
             {t.notePageRemove}
           </button>
@@ -196,11 +253,11 @@ export default function BookletEditor({ model, customApi, onClose }) {
     case 'tips':
       fields = (
         <>
-          <TextField id="ed-tips-title" label={t.fieldTitle} value={custom.tipsTitle} placeholder={defaults.tipsTitle} max={LIMITS.tipsTitle} onChange={(v) => set('tipsTitle', v)} />
+          <TextField onTyping={onTyping} id="ed-tips-title" label={t.fieldTitle} value={custom.tipsTitle} placeholder={defaults.tipsTitle} max={LIMITS.tipsTitle} onChange={(v) => set('tipsTitle', v)} />
           {tips.map((tip, i) => (
             <div className="editor__tip" key={i}>
               <TextField
-                id={`ed-tip-${i}`}
+                onTyping={onTyping} id={`ed-tip-${i}`}
                 label={t.fieldTip(i + 1)}
                 value={tip}
                 max={LIMITS.tip}
@@ -225,7 +282,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
     case 'step':
       fields = (
         <TextField
-          id={`ed-step-${current.step}`}
+          onTyping={onTyping} id={`ed-step-${current.step}`}
           label={t.fieldStepNote}
           value={custom.stepNotes[current.step] ?? ''}
           placeholder={t.stepNotePlaceholder}
@@ -238,20 +295,20 @@ export default function BookletEditor({ model, customApi, onClose }) {
       resetPage = () => setStepNote(current.step, '');
       break;
     case 'final':
-      fields = <TextField id="ed-final" label={t.fieldCaption} value={custom.finalCaption} placeholder={defaults.finalCaption} max={LIMITS.finalCaption} onChange={(v) => set('finalCaption', v)} />;
+      fields = <TextField onTyping={onTyping} id="ed-final" label={t.fieldCaption} value={custom.finalCaption} placeholder={defaults.finalCaption} max={LIMITS.finalCaption} onChange={(v) => set('finalCaption', v)} />;
       resetPage = () => resetFields(['finalCaption']);
       break;
     case 'parts':
       fields = (
         <>
-          <TextField id="ed-parts" label={t.fieldTitle} value={custom.partsTitle} placeholder={defaults.partsTitle} max={LIMITS.partsTitle} onChange={(v) => set('partsTitle', v)} />
+          <TextField onTyping={onTyping} id="ed-parts" label={t.fieldTitle} value={custom.partsTitle} placeholder={defaults.partsTitle} max={LIMITS.partsTitle} onChange={(v) => set('partsTitle', v)} />
           <p className="field__help">{t.partsHint}</p>
         </>
       );
       resetPage = () => resetFields(['partsTitle']);
       break;
     case 'back':
-      fields = <TextField id="ed-back" label={t.fieldText} value={custom.backText} placeholder={defaults.backText} max={LIMITS.backText} onChange={(v) => set('backText', v)} area rows={3} />;
+      fields = <TextField onTyping={onTyping} id="ed-back" label={t.fieldText} value={custom.backText} placeholder={defaults.backText} max={LIMITS.backText} onChange={(v) => set('backText', v)} area rows={3} />;
       resetPage = () => resetFields(['backText']);
       break;
     default:
