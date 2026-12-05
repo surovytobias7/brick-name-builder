@@ -45,7 +45,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -677,4 +678,127 @@ select {
   .inventory__grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Custom booklet text ---------- */
+.customize {
+  margin: 0 0 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.customize__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--ink);
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+}
+
+.customize__summary::-webkit-details-marker {
+  display: none;
+}
+
+.customize__summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border-right: 2px solid var(--violet);
+  border-bottom: 2px solid var(--violet);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.2s;
+}
+
+.customize[open] .customize__summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.customize__summary:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.customize__badge {
+  padding: 0.05rem 0.5rem;
+  color: #a4550a;
+  font-size: 0.72rem;
+  background: #fff0e4;
+  border-radius: 999px;
+}
+
+.customize__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0 0.9rem 0.9rem;
+}
+
+.customize .field {
+  position: relative;
+}
+
+.text-field {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--violet-50);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.text-field--area {
+  min-height: 6.5rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.text-field::placeholder {
+  color: #a9a3cc;
+  font-weight: 500;
+}
+
+.text-field:focus {
+  background: #fff;
+  border-color: var(--violet);
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(98, 70, 234, 0.15);
+}
+
+.customize__count {
+  align-self: flex-end;
+  color: #a9a3cc;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.customize__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.customize__clear {
+  padding: 0.25rem 0.7rem;
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: transparent;
+  border: 1px solid #f1c9c6;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.customize__clear:hover {
+  background: #fdf0ef;
 }

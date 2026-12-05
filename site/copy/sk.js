@@ -170,7 +170,7 @@ export default {
       ['Kto sme', `<p><strong>${BRAND}</strong> je bezplatný webový nástroj na náhľad mien z písmen v štýle kociek. Je to nezávislý projekt bez spojenia so spoločnosťou The LEGO Group.</p>`],
       ['Aké údaje zbierame', '<p>Na používanie generátora nepotrebuješ účet ani osobné údaje. Stránka neobsahuje analytické ani reklamné skripty. Návrh aj PDF návod sa vytvárajú celé v tvojom prehliadači; meno, ktoré napíšeš, sa nikdy neposiela na server.</p>'],
       ['Čo nerobíme', '<ul><li>Nepredávame osobné údaje.</li><li>Nepoužívame reklamné sledovače.</li><li>Nepoužívame cookies.</li></ul>'],
-      ['Lokálne úložisko', '<p>Stránka si môže v prehliadači (<code>localStorage</code>) uložiť zvolený jazyk, aby si ho pamätala. Je to funkčné nastavenie a nikdy sa nepoužíva na reklamu.</p>'],
+      ['Lokálne úložisko', '<p>Stránka si môže v prehliadači (<code>localStorage</code>) uložiť zvolený jazyk a voliteľný vlastný text, ktorý napíšeš do návodu, aby tam bol aj nabudúce. Nikdy neopustí tvoje zariadenie a nepoužíva sa na reklamu; tlačidlo Vymazať ho odstráni.</p>'],
       ['Tvoje práva', '<p>Keďže nespracúvame osobné údaje, nie je čo sprístupniť, opraviť ani vymazať. S otázkami otvor issue vo verejnom repozitári projektu.</p>'],
     ],
     nav: ['Generátor mien'],

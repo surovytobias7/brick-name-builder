@@ -223,10 +223,59 @@ function coverCanvas(boxes, wmm, hmm) {
   return canvas;
 }
 
-export async function buildInstructionsPdf(model, t) {
+/** Page with the user's own text: a note card on the step-page background. */
+function drawNotePage(doc, t, note, dedication) {
+  stepBackground(doc);
+  const x = 40;
+  const w = PAGE.w - 80;
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(22);
+  text(doc, INK);
+  doc.text(t.pdfNoteTitle, x, 32);
+  fill(doc, BRAND_VIOLET);
+  doc.rect(x, 36, 28, 1.4, 'F');
+
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(14);
+  const lineH = 7;
+  // Keep paragraphs; wrap each one to the card width.
+  const lines = note.split(/\r?\n/).flatMap((para) => (para.trim() ? doc.splitTextToSize(para, w - 34) : ['']));
+  const maxLines = Math.floor((PAGE.h - 80) / lineH);
+  const shown = lines.slice(0, maxLines);
+  const cardH = Math.max(40, shown.length * lineH + 22);
+  fill(doc, '#ffffff');
+  draw(doc, '#8fa9c2');
+  doc.setLineWidth(0.5);
+  doc.roundedRect(x, 46, w, cardH, 4, 4, 'FD');
+  // Big opening quote mark as decoration.
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(54);
+  text(doc, BRAND_VIOLET);
+  doc.text('\u201C', x + 6, 66);
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(14);
+  text(doc, INK);
+  shown.forEach((line, i) => doc.text(line, x + 26, 60 + i * lineH));
+  if (dedication) {
+    doc.setFont(FONT, 'bold');
+    doc.setFontSize(13);
+    text(doc, BRAND_VIOLET);
+    doc.text(dedication, x + w - 6, 46 + cardH + 12, { align: 'right' });
+  }
+}
+
+/**
+ * @param custom optional { dedication, note } typed by the user; the dedication is
+ *   printed on the cover, the note gets its own page after the cover.
+ */
+export async function buildInstructionsPdf(model, t, custom = {}) {
+  const dedication = (custom.dedication ?? '').trim();
+  const note = (custom.note ?? '').trim();
   iconCache.clear();
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-  FONT = t.pdfFont === 'dejavu' ? await embedUnicodeFont(doc) : 'helvetica';
+  // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever the custom text needs it.
+  const needsUnicode = t.pdfFont === 'dejavu' || /[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u20ac]/.test(dedication + note);
+  FONT = needsUnicode ? await embedUnicodeFont(doc) : 'helvetica';
   const name = model.name.trim();
   const steps = buildSteps(model);
   const multiPlate = model.plates.length > 1;
@@ -249,6 +298,16 @@ export async function buildInstructionsPdf(model, t) {
   doc.setFontSize(10);
   text(doc, '#d9d4ff');
   doc.text(`${model.view === 'volume' ? t.pdfViewVolume : t.pdfViewFlat} · ${t.pdfSizeLabel} ${model.size.toUpperCase()}`, PAGE.w - 14, 21, { align: 'right' });
+  // Optional dedication: a white pill under the title band.
+  if (dedication) {
+    doc.setFont(FONT, 'bold');
+    doc.setFontSize(15);
+    const dw = Math.min(doc.getTextWidth(dedication) + 14, PAGE.w - 28);
+    fill(doc, '#ffffff');
+    doc.roundedRect(14, 38, dw, 12, 6, 6, 'F');
+    text(doc, BRAND_INK);
+    doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 21, 46.2);
+  }
   // Piece-count badge, bottom right
   fill(doc, '#ffffff');
   draw(doc, INK);
@@ -261,6 +320,14 @@ export async function buildInstructionsPdf(model, t) {
   doc.text(String(model.totalPieces), PAGE.w - 32, PAGE.h - 19.5, { align: 'center' });
   doc.setFontSize(8);
   doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
+
+  // ---- Custom note page (optional) ----
+  if (note) {
+    doc.addPage();
+    page += 1;
+    drawNotePage(doc, t, note, dedication);
+    pageNumber(doc, page);
+  }
 
   // ---- Before you start ----
   doc.addPage();

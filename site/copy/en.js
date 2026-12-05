@@ -167,7 +167,7 @@ export default {
       ['Who we are', `<p><strong>${BRAND}</strong> is a free web tool to preview names with brick-style letters. It is an independent project and is not affiliated with The LEGO Group.</p>`],
       ['What data we collect', '<p>We do not ask you to create an account or provide personal details to use the generator. The site ships no analytics or advertising scripts. The design and the PDF instructions are generated entirely in your browser; the name you type is never sent to a server.</p>'],
       ['What we do not do', '<ul><li>We do not sell personal data.</li><li>We do not use advertising trackers.</li><li>We do not use cookies.</li></ul>'],
-      ['Local storage', '<p>The site may store your language preference in the browser (<code>localStorage</code>) so your chosen language is remembered. This is a functional setting, never used for advertising.</p>'],
+      ['Local storage', '<p>The site may store your language preference in the browser (<code>localStorage</code>) so your chosen language is remembered, and the optional custom text you write for the instruction booklet so it is there next time. It never leaves your device and is never used for advertising; the Clear button removes it.</p>'],
       ['Your rights', "<p>Because we do not process personal data there is nothing to access, correct or delete. For questions, open an issue on the project's public repository.</p>"],
     ],
     nav: ['Name generator'],

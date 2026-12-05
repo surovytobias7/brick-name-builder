@@ -13,6 +13,7 @@ Available in **English, Spanish and Slovak** (`/`, `/es.html`, `/sk.html`).
 - **3D view** (three.js, lazy-loaded): instanced bricks and studs, soft shadows, drag to spin, scroll to zoom.
 - **Piece inventory**: counts per size and colour. Flat mosaics use only 1- and 2-stud plates; 3D letters use 2×N bricks with staggered joints, so no seam repeats on the next layer.
 - **Instruction booklet PDF** (jsPDF + canvas, lazy-loaded): cover render, numbered wordless steps with parts callouts and bag numbers per baseplate, the finished model, and a parts inventory with standard design IDs. Slovak PDFs embed DejaVu Sans for diacritics.
+- **Custom booklet text**: an optional cover dedication (70 chars) and a free-form note (700 chars) that gets its own page in the PDF. Both are remembered in the browser (localStorage) for next time; any characters outside Latin-1 (e.g. Slovak č, ľ, ť) switch the PDF to the embedded Unicode font automatically.
 - **Static SEO pages**, generated at build time from the same layout engine: 3 home pages, 48 name pages (8 names × flat/3D × 3 languages; 3D shown as an isometric SVG), popular-name galleries, building guides, privacy pages, 404, `sitemap.xml`, `robots.txt`.
 - Responsive from 360 px phones to desktop; respects `prefers-reduced-motion`.
 

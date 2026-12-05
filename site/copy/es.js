@@ -168,7 +168,7 @@ export default {
       ['Quiénes somos', `<p><strong>${BRAND}</strong> es una herramienta web gratuita para previsualizar nombres con letras de estilo bloque. Es un proyecto independiente sin relación con The LEGO Group.</p>`],
       ['Qué datos recogemos', '<p>No pedimos cuenta ni datos personales para usar el generador. El sitio no incluye scripts de analítica ni de publicidad. El diseño y el PDF de instrucciones se generan por completo en tu navegador; el nombre que escribes no se envía a ningún servidor.</p>'],
       ['Qué no hacemos', '<ul><li>No vendemos datos personales.</li><li>No usamos rastreadores publicitarios.</li><li>No usamos cookies.</li></ul>'],
-      ['Almacenamiento local', '<p>El sitio puede guardar tu idioma preferido en el navegador (<code>localStorage</code>) para recordarlo. Es un ajuste funcional, no se usa para publicidad.</p>'],
+      ['Almacenamiento local', '<p>El sitio puede guardar tu idioma preferido en el navegador (<code>localStorage</code>) para recordarlo, y el texto propio opcional que escribas para el cuadernillo de instrucciones, para que siga ahí la próxima vez. Nunca sale de tu dispositivo ni se usa para publicidad; el botón Borrar lo elimina.</p>'],
       ['Tus derechos', '<p>Como no tratamos datos personales, no hay nada que consultar, rectificar o borrar. Si tienes dudas, abre una incidencia en el repositorio público del proyecto.</p>'],
     ],
     nav: ['Generador de nombres'],

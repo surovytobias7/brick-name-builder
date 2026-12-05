@@ -69,3 +69,9 @@ test('3D letter sizes: S 5x7, M 7x7, L 14x14 (studs x layers)', async () => {
     [['S', 5, 7], ['M', 7, 7], ['L', 14, 14]],
   );
 });
+
+test('custom booklet text drops emoji and respects the length limit', async () => {
+  const { cleanText, LIMITS } = await import('../src/lib/customText.js');
+  assert.equal(cleanText('Všetko najlepšie 🎉!', 70), 'Všetko najlepšie !');
+  assert.equal(cleanText('x'.repeat(900), LIMITS.note).length, LIMITS.note);
+});
