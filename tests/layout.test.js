@@ -116,3 +116,16 @@ test('3D wraps into rows on a deep baseplate', async () => {
   assert.equal(m.lines, 2);
   assert.equal(new Set(m.plates[0].pieces.map((p) => p.y)).size, 2);
 });
+
+test('stored booklet texts: old format migrates, junk is cleaned', async () => {
+  const { normalizeCustom, countCustom } = await import('../src/lib/customText.js');
+  const old = normalizeCustom({ dedication: 'Pre Tobiasa', note: 'Ahoj!' });
+  assert.equal(old.dedication, 'Pre Tobiasa');
+  assert.equal(old.noteEnabled, true);
+  assert.equal(old.tips, null);
+  const junk = normalizeCustom({ tips: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], stepNotes: { 2: 'Pozor', x: 'bad', 3: '' } });
+  assert.equal(junk.tips.length, 6);
+  assert.deepEqual(junk.stepNotes, { 2: 'Pozor' });
+  assert.equal(countCustom(junk), 2);
+  assert.equal(countCustom(normalizeCustom(null)), 0);
+});

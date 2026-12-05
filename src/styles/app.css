@@ -907,3 +907,365 @@ textarea {
   color: #fff;
   background: var(--violet);
 }
+
+/* ---------- Booklet editor ---------- */
+.editor-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  width: 100%;
+  margin-bottom: 0.7rem;
+}
+
+.editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(23, 20, 44, 0.72);
+  backdrop-filter: blur(3px);
+  animation: editor-fade 0.18s ease-out;
+}
+
+.editor-backdrop--loading {
+  align-items: center;
+  color: #fff;
+  font-weight: 800;
+}
+
+@keyframes editor-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1500px;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+
+.editor__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem 0.8rem 1.25rem;
+  color: #fff;
+  background: var(--ink);
+}
+
+.editor__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.editor__name {
+  color: var(--orange);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+
+.editor__bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.editor__download {
+  width: auto;
+  min-height: 2.6rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.92rem;
+}
+
+.editor__close {
+  width: 2.6rem;
+  height: 2.6rem;
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.editor__close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.editor__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 200px minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+.editor__pages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  overflow-y: auto;
+  background: #eeecf7;
+  border-right: 1px solid var(--line);
+}
+
+.editor__thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-align: left;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.editor__thumb img {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(23, 20, 44, 0.2);
+}
+
+.editor__thumb:hover {
+  background: #fff;
+}
+
+.editor__thumb.is-active {
+  color: var(--violet);
+  background: #fff;
+  border-color: var(--violet);
+}
+
+.editor__thumb.has-text span::after {
+  content: ' ✎';
+  color: var(--orange);
+}
+
+.editor__thumb--add {
+  align-items: center;
+  justify-content: center;
+  min-height: 3.2rem;
+  color: var(--violet);
+  text-align: center;
+  border: 2px dashed #c7bcff;
+}
+
+.editor__stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 1.25rem;
+  overflow: auto;
+}
+
+.editor__page {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(23, 20, 44, 0.22);
+}
+
+.editor__busy {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.35rem 0.8rem;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: var(--violet);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(98, 70, 234, 0.35);
+}
+
+.editor__error {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.editor__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  overflow-y: auto;
+  background: #fff;
+  border-left: 1px solid var(--line);
+}
+
+.editor__fields-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0 0 0.2rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.editor__fields-title span {
+  color: var(--violet);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editor__fields .field {
+  position: relative;
+}
+
+.editor__add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--violet);
+  font-weight: 800;
+  text-align: left;
+  background: var(--violet-50);
+  border: 2px dashed #c7bcff;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.editor__add small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.editor__add:hover {
+  border-color: var(--violet);
+}
+
+.editor__remove,
+.editor__tip-remove {
+  align-self: flex-start;
+  padding: 0.3rem 0.8rem;
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: transparent;
+  border: 1px solid #f1c9c6;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.editor__tip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.editor__tip-remove {
+  margin-top: -1.4rem;
+}
+
+.editor__fields-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.editor__resets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (max-width: 1100px) {
+  .editor__body {
+    grid-template-columns: 160px minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 860px) {
+  .editor-backdrop {
+    padding: 0;
+  }
+
+  .editor {
+    border-radius: 0;
+  }
+
+  .editor__body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .editor__pages {
+    flex-direction: row;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .editor__thumb {
+    flex: 0 0 120px;
+  }
+
+  .editor__stage {
+    flex-shrink: 0;
+    padding: 0.75rem;
+  }
+
+  .editor__fields {
+    flex-shrink: 0;
+    overflow: visible;
+    border-left: 0;
+  }
+
+  .editor__download {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.8rem;
+  }
+
+  .editor__title {
+    flex-direction: column;
+    gap: 0;
+    font-size: 1.05rem;
+  }
+}
+
+.editor__thumb-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e4e0f4, #f3f1fb 50%, #e4e0f4);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}

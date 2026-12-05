@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.jsx';
-import { useCustomText, LIMITS } from '../lib/customText.js';
+import { useCustomText, countCustom } from '../lib/customText.js';
 
-/** "Build it" card: optional custom booklet text plus the PDF instructions download. */
+// The editor pulls in pdf.js and the PDF builder, so it is only loaded when opened.
+const BookletEditor = lazy(() => import('./BookletEditor.jsx'));
+
+/** "Build it" card: open the booklet editor (preview + custom texts) or download the PDF. */
 export default function BuildBox({ model }) {
   const { t } = useI18n();
   const [status, setStatus] = useState('idle');
-  const { custom, update, clear } = useCustomText();
-  const hasCustom = Boolean(custom.dedication.trim() || custom.note.trim());
+  const [editorOpen, setEditorOpen] = useState(false);
+  const customApi = useCustomText();
+  const customCount = countCustom(customApi.custom);
 
   const download = async () => {
     if (!model.fits) {
@@ -21,7 +25,7 @@ export default function BuildBox({ model }) {
     setStatus('busy');
     try {
       const { buildInstructionsPdf } = await import('../lib/instructionsPdf.js');
-      const doc = await buildInstructionsPdf(model, t, { dedication: custom.dedication.trim(), note: custom.note.trim() });
+      const doc = await buildInstructionsPdf(model, t, customApi.custom);
       doc.save(t.fileName(model.name.trim()));
       setStatus('idle');
     } catch (err) {
@@ -30,61 +34,24 @@ export default function BuildBox({ model }) {
     }
   };
 
+  const openEditor = () => {
+    if (!model.fits) return setStatus('need-fit');
+    if (!model.hasPieces) return setStatus('need-name');
+    setStatus('idle');
+    return setEditorOpen(true);
+  };
+
+  const ready = model.fits && model.hasPieces;
+
   return (
     <div className="card build-card">
       <h2 className="card__title">{t.buildTitle}</h2>
       <p className="build-card__hint">{t.buildHint}</p>
 
-      <details className="customize" open={hasCustom || undefined}>
-        <summary className="customize__summary">
-          {t.customizeTitle}
-          {hasCustom && <span className="customize__badge">{t.customActive}</span>}
-        </summary>
-        <div className="customize__body">
-          <div className="field">
-            <label className="field__label" htmlFor="custom-dedication">
-              {t.dedicationLabel}
-            </label>
-            <input
-              id="custom-dedication"
-              className="text-field"
-              type="text"
-              maxLength={LIMITS.dedication}
-              placeholder={t.dedicationPlaceholder}
-              value={custom.dedication}
-              onChange={(e) => update('dedication', e.target.value)}
-            />
-            <span className="customize__count">
-              {custom.dedication.length}/{LIMITS.dedication}
-            </span>
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="custom-note">
-              {t.noteLabel}
-            </label>
-            <textarea
-              id="custom-note"
-              className="text-field text-field--area"
-              rows={4}
-              maxLength={LIMITS.note}
-              placeholder={t.notePlaceholder}
-              value={custom.note}
-              onChange={(e) => update('note', e.target.value)}
-            />
-            <span className="customize__count">
-              {custom.note.length}/{LIMITS.note}
-            </span>
-          </div>
-          <div className="customize__footer">
-            <span>{t.customSaved}</span>
-            {hasCustom && (
-              <button type="button" className="customize__clear" onClick={clear}>
-                {t.customClear}
-              </button>
-            )}
-          </div>
-        </div>
-      </details>
+      <button type="button" className="button button--soft editor-open" onClick={openEditor} disabled={!model.fits}>
+        <span>{t.editorOpen}</span>
+        {customCount > 0 && <span className="customize__badge">{t.customCount(customCount)}</span>}
+      </button>
 
       <button type="button" className="button button--primary pdf-button" onClick={download} disabled={status === 'busy' || !model.fits}>
         {status === 'busy' ? t.instructionsGenerating : t.instructionsCta}
@@ -98,6 +65,12 @@ export default function BuildBox({ model }) {
               ? t.needFit
               : ''}
       </p>
+
+      {editorOpen && ready && (
+        <Suspense fallback={null}>
+          <BookletEditor model={model} customApi={customApi} onClose={() => setEditorOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

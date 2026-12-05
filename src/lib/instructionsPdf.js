@@ -12,7 +12,9 @@ const INK = '#151515';
 const BRAND_INK = '#17142c';
 const BRAND_VIOLET = '#6246ea';
 const BRAND_ORANGE = '#ff8a3d';
-const PX_PER_MM = 8; // render resolution (~200 dpi)
+const PX_PER_MM = 8; // print render resolution (~200 dpi)
+const PREVIEW_PX_PER_MM = 3.2; // on-screen preview in the booklet editor
+let PX = PX_PER_MM; // resolution used by the current build
 const ICON_MM_PER_STUD = 2.6;
 const PLATE_GAP = 3; // studs between baseplates in the final model render
 
@@ -26,12 +28,24 @@ async function fontBase64(url) {
   return btoa(bin);
 }
 
+// Font files are fetched and encoded once, then reused by every PDF (the editor rebuilds often).
+let fontDataPromise = null;
+function loadFontData() {
+  fontDataPromise ??= (async () => {
+    const [{ default: regular }, { default: bold }] = await Promise.all([
+      import('dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'),
+      import('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url'),
+    ]);
+    return Promise.all([fontBase64(regular), fontBase64(bold)]);
+  })().catch((err) => {
+    fontDataPromise = null;
+    throw err;
+  });
+  return fontDataPromise;
+}
+
 async function embedUnicodeFont(doc) {
-  const [{ default: regular }, { default: bold }] = await Promise.all([
-    import('dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'),
-    import('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url'),
-  ]);
-  const [r, b] = await Promise.all([fontBase64(regular), fontBase64(bold)]);
+  const [r, b] = await loadFontData();
   doc.addFileToVFS('DejaVuSans.ttf', r);
   doc.addFont('DejaVuSans.ttf', 'dejavu', 'normal');
   doc.addFileToVFS('DejaVuSans-Bold.ttf', b);
@@ -96,8 +110,8 @@ function partIcon(item, maxWmm = 60) {
   if (!iconCache.has(key)) {
     const box = pieceBox(item);
     const mmPerStud = Math.min(ICON_MM_PER_STUD, maxWmm / (box.w + box.dep * 0.7));
-    const canvas = renderBoxes([box], { scale: mmPerStud * PX_PER_MM, pad: 6 });
-    iconCache.set(key, { canvas, wmm: canvas.width / PX_PER_MM, hmm: canvas.height / PX_PER_MM });
+    const canvas = renderBoxes([box], { scale: mmPerStud * PX, pad: 6 });
+    iconCache.set(key, { canvas, wmm: canvas.width / PX, hmm: canvas.height / PX });
   }
   return iconCache.get(key);
 }
@@ -195,15 +209,43 @@ function fullScene(model) {
   });
 }
 
-function renderInto(doc, boxes, box, background) {
-  const canvas = renderBoxes(boxes, { width: Math.round(box.w * PX_PER_MM), height: Math.round(box.h * PX_PER_MM), pad: 10, background });
-  return placeCanvas(doc, canvas, box);
+// Rendered brick images are cached per design, so editing texts in the booklet
+// editor only re-lays out the pages instead of re-rendering every step.
+const renderCache = new Map();
+const RENDER_CACHE_MAX = 80;
+
+function cachedImage(key, make) {
+  if (renderCache.has(key)) return renderCache.get(key);
+  const canvas = make();
+  const img = { data: canvas.toDataURL('image/jpeg', 0.9), w: canvas.width, h: canvas.height };
+  if (renderCache.size >= RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
+  renderCache.set(key, img);
+  return img;
+}
+
+/** Place a cached image into a mm box, keeping its aspect ratio and centring it. */
+function placeImage(doc, img, box) {
+  const ratio = img.w / img.h;
+  let w = box.w;
+  let h = w / ratio;
+  if (h > box.h) {
+    h = box.h;
+    w = h * ratio;
+  }
+  doc.addImage(img.data, 'JPEG', box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h, undefined, 'FAST');
+}
+
+function renderInto(doc, key, boxes, box, background, frame = null) {
+  const img = cachedImage(key, () =>
+    renderBoxes(boxes, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame }),
+  );
+  placeImage(doc, img, box);
 }
 
 /** Vertical gradient background for the cover render. */
 function coverCanvas(boxes, wmm, hmm) {
-  const w = Math.round(wmm * PX_PER_MM);
-  const h = Math.round(hmm * PX_PER_MM);
+  const w = Math.round(wmm * PX);
+  const h = Math.round(hmm * PX);
   const art = renderBoxes(boxes, { width: w, height: h, pad: 40 });
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -224,14 +266,14 @@ function coverCanvas(boxes, wmm, hmm) {
 }
 
 /** Page with the user's own text: a note card on the step-page background. */
-function drawNotePage(doc, t, note, dedication) {
+function drawNotePage(doc, title, note, dedication) {
   stepBackground(doc);
   const x = 40;
   const w = PAGE.w - 80;
   doc.setFont(FONT, 'bold');
   doc.setFontSize(22);
   text(doc, INK);
-  doc.text(t.pdfNoteTitle, x, 32);
+  doc.text(title, x, 32);
   fill(doc, BRAND_VIOLET);
   doc.rect(x, 36, 28, 1.4, 'F');
 
@@ -239,19 +281,17 @@ function drawNotePage(doc, t, note, dedication) {
   doc.setFontSize(14);
   const lineH = 7;
   // Keep paragraphs; wrap each one to the card width.
-  const lines = note.split(/\r?\n/).flatMap((para) => (para.trim() ? doc.splitTextToSize(para, w - 34) : ['']));
-  const maxLines = Math.floor((PAGE.h - 80) / lineH);
-  const shown = lines.slice(0, maxLines);
+  const lines = note ? note.split(/\r?\n/).flatMap((para) => (para.trim() ? doc.splitTextToSize(para, w - 34) : [''])) : [];
+  const shown = lines.slice(0, Math.floor((PAGE.h - 80) / lineH));
   const cardH = Math.max(40, shown.length * lineH + 22);
   fill(doc, '#ffffff');
   draw(doc, '#8fa9c2');
   doc.setLineWidth(0.5);
   doc.roundedRect(x, 46, w, cardH, 4, 4, 'FD');
-  // Big opening quote mark as decoration.
   doc.setFont(FONT, 'bold');
   doc.setFontSize(54);
   text(doc, BRAND_VIOLET);
-  doc.text('\u201C', x + 6, 66);
+  doc.text('“', x + 6, 66);
   doc.setFont(FONT, 'normal');
   doc.setFontSize(14);
   text(doc, INK);
@@ -264,25 +304,81 @@ function drawNotePage(doc, t, note, dedication) {
   }
 }
 
+/** Optional text on a step page: a white speech-card in the bottom-left corner. */
+function drawStepNote(doc, note) {
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(12);
+  const lines = doc.splitTextToSize(note, 110).slice(0, 4);
+  const w = Math.min(124, Math.max(...lines.map((l) => doc.getTextWidth(l))) + 16);
+  const h = lines.length * 5.6 + 9;
+  const y = PAGE.h - 16 - h;
+  fill(doc, '#ffffff');
+  draw(doc, BRAND_VIOLET);
+  doc.setLineWidth(0.7);
+  doc.roundedRect(12, y, w, h, 3, 3, 'FD');
+  fill(doc, BRAND_VIOLET);
+  doc.rect(12, y + 2.5, 1.6, h - 5, 'F');
+  text(doc, INK);
+  lines.forEach((l, i) => doc.text(l, 20, y + 7.6 + i * 5.6));
+}
+
+/** Every text a user can change; empty values fall back to the defaults. */
+export const CUSTOM_FIELDS = ['coverTitle', 'coverSubtitle', 'dedication', 'noteTitle', 'note', 'tipsTitle', 'finalCaption', 'partsTitle', 'backText'];
+
+const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
+
 /**
- * @param custom optional { dedication, note } typed by the user; the dedication is
- *   printed on the cover, the note gets its own page after the cover.
+ * Build the instruction booklet.
+ * @param options.preview lower-resolution images for the on-screen editor preview
+ * @param custom optional user texts: coverTitle, coverSubtitle, dedication, noteEnabled,
+ *   noteTitle, note, tipsTitle, tips (array), stepNotes ({ [stepNo]: text }),
+ *   finalCaption, partsTitle, backText. Empty strings use the defaults.
+ * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
-export async function buildInstructionsPdf(model, t, custom = {}) {
-  const dedication = (custom.dedication ?? '').trim();
-  const note = (custom.note ?? '').trim();
+export async function buildInstructionsPdf(model, t, custom = {}, { preview = false } = {}) {
+  PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
+  const str = (v) => (typeof v === 'string' ? v.trim() : '');
+  const name = model.name.trim();
+  const defaults = {
+    coverTitle: name,
+    coverSubtitle: `${model.view === 'volume' ? t.pdfViewVolume : t.pdfViewFlat} · ${t.pdfSizeLabel} ${model.size.toUpperCase()}`,
+    noteTitle: t.pdfNoteTitle,
+    tipsTitle: t.pdfTipsTitle,
+    finalCaption: name,
+    partsTitle: t.pdfPartsTitle,
+    backText: t.pdfFooter,
+  };
+  const val = (k) => str(custom[k]) || defaults[k] || '';
+  const dedication = str(custom.dedication);
+  const note = str(custom.note);
+  const noteEnabled = Boolean(custom.noteEnabled || note);
+  const tips = Array.isArray(custom.tips) ? custom.tips.map(str).filter(Boolean) : t.pdfTips;
+  const stepNotes = custom.stepNotes ?? {};
+
   iconCache.clear();
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-  // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever the custom text needs it.
-  const needsUnicode = t.pdfFont === 'dejavu' || /[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u20ac]/.test(dedication + note);
-  FONT = needsUnicode ? await embedUnicodeFont(doc) : 'helvetica';
-  const name = model.name.trim();
+  const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
+  // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
+  FONT = t.pdfFont === 'dejavu' || unicodeNeeded(allText) ? await embedUnicodeFont(doc) : 'helvetica';
+
   const steps = buildSteps(model);
   const multiPlate = model.plates.length > 1;
-  let page = 1;
+  const designKey = `${PX}|${model.view}|${model.size}|${model.baseplate}|${name}`;
+  const pageMeta = [];
+  let page = 0;
+  const newPage = (meta) => {
+    if (page > 0) doc.addPage();
+    page += 1;
+    pageMeta.push(meta);
+  };
 
-  // ---- Cover: full-bleed render with the name and piece count ----
-  placeCanvas(doc, coverCanvas(fullScene(model), PAGE.w, PAGE.h - 30), { x: 0, y: 30, w: PAGE.w, h: PAGE.h - 30 });
+  // ---- Cover: full-bleed render with the title and piece count ----
+  newPage({ type: 'cover' });
+  placeImage(
+    doc,
+    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), PAGE.w, PAGE.h - 30)),
+    { x: 0, y: 30, w: PAGE.w, h: PAGE.h - 30 },
+  );
   fill(doc, BRAND_INK);
   doc.rect(0, 0, PAGE.w, 30, 'F');
   fill(doc, BRAND_VIOLET);
@@ -290,15 +386,14 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);
   text(doc, '#ffffff');
-  doc.text(name, 14, 20);
+  doc.text(doc.splitTextToSize(val('coverTitle'), 170)[0], 14, 20);
   doc.setFontSize(12);
   text(doc, BRAND_ORANGE);
   doc.text(t.brand.toUpperCase(), PAGE.w - 14, 13, { align: 'right' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
   text(doc, '#d9d4ff');
-  doc.text(`${model.view === 'volume' ? t.pdfViewVolume : t.pdfViewFlat} · ${t.pdfSizeLabel} ${model.size.toUpperCase()}`, PAGE.w - 14, 21, { align: 'right' });
-  // Optional dedication: a white pill under the title band.
+  doc.text(doc.splitTextToSize(val('coverSubtitle'), 100)[0], PAGE.w - 14, 21, { align: 'right' });
   if (dedication) {
     doc.setFont(FONT, 'bold');
     doc.setFontSize(15);
@@ -308,9 +403,7 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
     text(doc, BRAND_INK);
     doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 21, 46.2);
   }
-  // Piece-count badge, bottom right
   fill(doc, '#ffffff');
-  draw(doc, INK);
   doc.setLineWidth(0.8);
   draw(doc, BRAND_VIOLET);
   doc.roundedRect(PAGE.w - 52, PAGE.h - 30, 40, 18, 3, 3, 'FD');
@@ -321,24 +414,23 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   doc.setFontSize(8);
   doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
 
-  // ---- Custom note page (optional) ----
-  if (note) {
-    doc.addPage();
-    page += 1;
-    drawNotePage(doc, t, note, dedication);
+  // ---- Page with the user's own text (optional) ----
+  if (noteEnabled) {
+    newPage({ type: 'note' });
+    drawNotePage(doc, val('noteTitle'), note, dedication);
     pageNumber(doc, page);
   }
 
   // ---- Before you start ----
-  doc.addPage();
-  page += 1;
+  newPage({ type: 'tips' });
   stepBackground(doc);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(22);
   text(doc, INK);
-  doc.text(t.pdfTipsTitle, 20, 28);
-  t.pdfTips.forEach((tip, i) => {
-    const y = 48 + i * 22;
+  doc.text(doc.splitTextToSize(val('tipsTitle'), 140)[0], 20, 28);
+  const tipGap = tips.length > 4 ? 24 : 22;
+  tips.slice(0, 6).forEach((tip, i) => {
+    const y = 46 + i * tipGap;
     fill(doc, BRAND_VIOLET);
     draw(doc, BRAND_VIOLET);
     doc.setLineWidth(0.6);
@@ -348,8 +440,9 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
     text(doc, '#ffffff');
     doc.text(String(i + 1), 27, y + 0.6, { align: 'center' });
     doc.setFont(FONT, 'normal');
-    doc.setFontSize(13);
-    doc.text(doc.splitTextToSize(tip, 115), 38, y);
+    doc.setFontSize(12.5);
+    text(doc, INK);
+    doc.text(doc.splitTextToSize(tip, 115).slice(0, 3), 38, y);
   });
   const dims = model.dimensionsCm;
   const facts = [
@@ -373,12 +466,12 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   });
   pageNumber(doc, page);
 
-  // ---- Steps: one per page, wordless ----
+  // ---- Steps: one per page ----
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
+    const stepNote = str(stepNotes[i + 1]);
     await yieldToUi();
-    doc.addPage();
-    page += 1;
+    newPage({ type: 'step', step: i + 1 });
     stepBackground(doc);
     doc.setFont(FONT, 'bold');
     doc.setFontSize(40);
@@ -389,19 +482,22 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
     const newPlate = multiPlate && (i === 0 || steps[i - 1].plate !== step.plate);
     if (newPlate) drawBag(doc, step.plate + 1, PAGE.w - 32, 8);
     const top = Math.max(calloutBottom, 34) + 4;
-    renderInto(doc, plateScene(model, step.plate, step.done), { x: 12, y: top, w: PAGE.w - 24, h: PAGE.h - top - 16 }, STEP_BG);
+    const box = { x: 12, y: top, w: PAGE.w - 24, h: PAGE.h - top - 16 };
+    // Every step is framed on the finished baseplate, so the scale never jumps between pages.
+    const frame = plateScene(model, step.plate, model.plates[step.plate].pieces);
+    renderInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, plateScene(model, step.plate, step.done), box, STEP_BG, frame);
+    if (stepNote) drawStepNote(doc, stepNote);
     pageNumber(doc, page);
   }
 
   // ---- Finished model ----
-  doc.addPage();
-  page += 1;
+  newPage({ type: 'final' });
   stepBackground(doc);
-  renderInto(doc, fullScene(model), { x: 12, y: 14, w: PAGE.w - 24, h: PAGE.h - 34 }, STEP_BG);
+  renderInto(doc, `${designKey}|final`, fullScene(model), { x: 12, y: 14, w: PAGE.w - 24, h: PAGE.h - 34 }, STEP_BG);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(26);
   text(doc, INK);
-  doc.text(name, PAGE.w / 2, PAGE.h - 14, { align: 'center' });
+  doc.text(doc.splitTextToSize(val('finalCaption'), 250)[0], PAGE.w / 2, PAGE.h - 14, { align: 'center' });
   pageNumber(doc, page);
 
   // ---- Parts inventory grid ----
@@ -415,8 +511,7 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   const perPage = cols * Math.floor((PAGE.h - startY - 16) / cellH);
   for (let i = 0; i < items.length; i++) {
     if (i % perPage === 0) {
-      doc.addPage();
-      page += 1;
+      newPage({ type: 'parts' });
       stepBackground(doc);
       fill(doc, '#ffffff');
       draw(doc, '#8fa9c2');
@@ -425,7 +520,7 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
       doc.setFont(FONT, 'bold');
       doc.setFontSize(14);
       text(doc, INK);
-      doc.text(t.pdfPartsTitle, 14, 18);
+      doc.text(doc.splitTextToSize(val('partsTitle'), 120)[0], 14, 18);
       doc.setFont(FONT, 'normal');
       doc.setFontSize(8);
       text(doc, '#4a5a6a');
@@ -452,8 +547,7 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   }
 
   // ---- Back cover ----
-  doc.addPage();
-  page += 1;
+  newPage({ type: 'back' });
   fill(doc, BRAND_INK);
   doc.rect(0, 0, PAGE.w, PAGE.h, 'F');
   fill(doc, BRAND_VIOLET);
@@ -461,11 +555,12 @@ export async function buildInstructionsPdf(model, t, custom = {}) {
   doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
   text(doc, '#ffffff');
-  doc.text(t.pdfFooter, PAGE.w / 2, PAGE.h / 2, { align: 'center' });
+  doc.text(doc.splitTextToSize(val('backText'), 250).slice(0, 2), PAGE.w / 2, PAGE.h / 2 - (val('backText').length > 60 ? 4 : 0), { align: 'center' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(8);
   text(doc, '#b7b0ec');
   doc.text(doc.splitTextToSize(t.pdfDisclaimer, 200), PAGE.w / 2, PAGE.h - 20, { align: 'center' });
 
+  doc.pageMeta = pageMeta;
   return doc;
 }

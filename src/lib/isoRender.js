@@ -182,8 +182,18 @@ function drawBox(ctx, b, s, ox, oy, line) {
  * Render boxes into a new canvas. Either fit into {width,height} or use a fixed
  * pixel-per-stud `scale` (canvas then sized to the content).
  */
-export function renderBoxes(boxes, { width, height, scale, pad = 12, background = null, lineScale = 1 } = {}) {
-  const bounds = sceneBounds(boxes);
+// Baseplates (hundreds of studs) are drawn once per framing and reused: they always sit
+// behind and below every piece, so painting them first is always correct.
+const baseLayerCache = new Map();
+const BASE_LAYER_MAX = 6;
+
+/**
+ * Render boxes into a new canvas. Either fit into {width,height} or use a fixed
+ * pixel-per-stud `scale` (canvas then sized to the content). `frame` (optional)
+ * is the set of boxes used for framing, so a sequence of steps keeps one scale.
+ */
+export function renderBoxes(boxes, { width, height, scale, pad = 12, background = null, lineScale = 1, frame = null } = {}) {
+  const bounds = sceneBounds(frame ?? boxes);
   const bw = bounds.maxX - bounds.minX;
   const bh = bounds.maxY - bounds.minY;
   const s = scale ?? Math.min((width - pad * 2) / bw, (height - pad * 2) / bh);
@@ -193,14 +203,34 @@ export function renderBoxes(boxes, { width, height, scale, pad = 12, background 
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext('2d');
-  if (background) {
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, cw, ch);
-  }
   const ox = (cw - bw * s) / 2 - bounds.minX * s;
   const oy = (ch - bh * s) / 2 - bounds.minY * s;
   const line = Math.max(0.6, Math.min(2.2, s * 0.045)) * lineScale;
-  for (const b of sortBoxes(boxes)) drawBox(ctx, b, s, ox, oy, line);
+
+  const plates = boxes.filter((b) => b.color === 'baseplate');
+  const pieces = boxes.filter((b) => b.color !== 'baseplate');
+  if (plates.length) {
+    const key = JSON.stringify([cw, ch, s, ox, oy, line, background, plates.map((b) => [b.x, b.w, b.d, b.dep])]);
+    let layer = baseLayerCache.get(key);
+    if (!layer) {
+      layer = document.createElement('canvas');
+      layer.width = cw;
+      layer.height = ch;
+      const lctx = layer.getContext('2d');
+      if (background) {
+        lctx.fillStyle = background;
+        lctx.fillRect(0, 0, cw, ch);
+      }
+      for (const b of sortBoxes(plates)) drawBox(lctx, b, s, ox, oy, line);
+      if (baseLayerCache.size >= BASE_LAYER_MAX) baseLayerCache.delete(baseLayerCache.keys().next().value);
+      baseLayerCache.set(key, layer);
+    }
+    ctx.drawImage(layer, 0, 0);
+  } else if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  for (const b of sortBoxes(pieces)) drawBox(ctx, b, s, ox, oy, line);
   return canvas;
 }
 
