@@ -43,6 +43,13 @@ export function baseplateBox(w, depth, offsetX = 0) {
   return { x: offsetX, w, d: 0, dep: depth, y: 0, ht: PLATE_H, color: 'baseplate' };
 }
 
+/** Boxes for a plate object, which may be several baseplates joined edge to edge. */
+export function baseplateBoxes(plate, offsetX = 0) {
+  const n = plate.segments ?? 1;
+  const segW = plate.w / n;
+  return Array.from({ length: n }, (_, i) => baseplateBox(segW, plate.h, offsetX + i * segW));
+}
+
 function boxBounds(b) {
   const xs = [];
   const ys = [];

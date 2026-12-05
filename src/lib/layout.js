@@ -1,6 +1,6 @@
 // Pure layout engine shared by the React app, the PDF builder and the static
 // page generator. Units are studs (1 stud = 8 mm) and brick layers (9.6 mm).
-import { glyphFor, GLYPH_ROWS, BLANK_COLS, SPACE_COLS, normalizeName } from './font.js';
+import { glyphFor, GLYPH_ROWS, BLANK_COLS, WIDE_BLANK_COLS, SPACE_COLS, normalizeName } from './font.js';
 
 export const COLORS = {
   red: '#c91a09',
@@ -29,11 +29,13 @@ const FLAT_STRIPS = { 1: [1], 2: [2], 3: [2, 1] };
 /** Plate lengths sold loose, per strip height. */
 const FLAT_LENGTHS = { 1: [8, 6, 4, 3, 2, 1], 2: [10, 8, 6, 4, 3, 2, 1] };
 
-/** Standing letters: studs per font column and brick layers per font row. */
-const VOLUME_SCALE = { s: { x: 1, y: 1 }, m: { x: 2, y: 1 }, l: { x: 2, y: 2 } };
+/**
+ * Standing letters: studs per font column, brick layers per font row and whether the
+ * 7-column wide alphabet is used. S = 5×7, M = 7×7, L = 14 studs × 14 layers.
+ */
+const VOLUME_SCALE = { s: { x: 1, y: 1, wide: false }, m: { x: 1, y: 1, wide: true }, l: { x: 2, y: 2, wide: true } };
 const BRICK_LENGTHS = [6, 4, 3, 2, 1];
 const VOLUME_DEPTH = 2;
-const VOLUME_ROW_PITCH = 8; // kept for multi-row layouts (currently one row per plate)
 
 const GAP = 1; // studs between letters and between lines
 
@@ -70,11 +72,11 @@ function runsOf(row) {
   return runs;
 }
 
-function tokenize(name, tall) {
+function tokenize(name, tall, wide = false) {
   return [...normalizeName(name)].map((char, index) => {
     if (char === ' ') return { char, index, glyph: null, cols: SPACE_COLS, space: true };
-    const glyph = glyphFor(char, tall);
-    return { char, index, glyph, cols: glyph ? glyph[0].length : BLANK_COLS, space: false };
+    const glyph = glyphFor(char, tall, wide);
+    return { char, index, glyph, cols: glyph ? glyph[0].length : wide ? WIDE_BLANK_COLS : BLANK_COLS, space: false };
   });
 }
 
@@ -161,25 +163,32 @@ export function layoutFlat(name, size = 'm', baseplate = '16x32') {
   return finalize({ view: 'flat', size, baseplate, name: normalizeName(name), plates, letters, bp });
 }
 
-/** Standing letters: 2-stud-deep walls of 2xN bricks with staggered joints. */
+/**
+ * Standing letters: 2-stud-deep walls of 2xN bricks with staggered joints.
+ * The name is one continuous row: as many baseplates as needed are joined edge
+ * to edge into a single strip (plate.segments) and the row is centred on it.
+ * Bricks may cross a seam between baseplates, which also ties them together.
+ */
 export function layoutVolume(name, size = 'm', baseplate = '16x32') {
   const sc = VOLUME_SCALE[size] ?? VOLUME_SCALE.m;
   const bp = BASEPLATES[baseplate] ?? BASEPLATES['16x32'];
-  // One row of standing letters per baseplate: a second row would hide the first.
-  const linesPerPlate = 1;
-  const tokens = tokenize(name, true);
-  const { plateCount, linesUsed } = pack(tokens, (t) => t.cols * sc.x, bp.w, linesPerPlate);
+  const tokens = tokenize(name, true, sc.wide).filter((t, i, all) => !(t.space && (i === 0 || all[i - 1].space)));
+  while (tokens.length && tokens[tokens.length - 1].space) tokens.pop();
   const rows = GLYPH_ROWS + 2;
   const layers = rows * sc.y;
 
-  const plates = Array.from({ length: plateCount }, () => ({ w: bp.w, h: bp.h, pieces: [] }));
+  const rowWidth = tokens.reduce((sum, t, i) => sum + t.cols * sc.x + (i ? GAP : 0), 0);
+  const segments = Math.max(1, Math.ceil(rowWidth / bp.w));
+  const strip = { w: segments * bp.w, h: bp.h, segments, pieces: [] };
+  const z0 = Math.floor((bp.h - VOLUME_DEPTH) / 2);
+  let cursor = Math.floor((strip.w - rowWidth) / 2);
+
   const letters = [];
   let letterNo = 0;
   for (const t of tokens) {
-    if (t.skip || t.space) continue;
-    const used = linesUsed[t.plate];
-    const span = (used - 1) * VOLUME_ROW_PITCH + VOLUME_DEPTH;
-    const z0 = Math.floor((bp.h - span) / 2) + t.line * VOLUME_ROW_PITCH;
+    const x0 = cursor;
+    cursor += t.cols * sc.x + GAP;
+    if (t.space) continue;
     const pieces = [];
     if (t.glyph) {
       for (let layer = 0; layer < layers; layer++) {
@@ -189,7 +198,7 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
           let parts = splitRun(run.len * sc.x, BRICK_LENGTHS);
           // Brick bond: odd layers lay the same run in reverse order so seams never line up.
           if (layer % 2 === 1) parts = parts.reverse();
-          let x = t.x + run.start * sc.x;
+          let x = x0 + run.start * sc.x;
           for (const len of parts) {
             pieces.push({ kind: 'brick', x, y: z0, z: layer, w: len, h: VOLUME_DEPTH, color, letter: letters.length });
             x += len;
@@ -197,11 +206,11 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
         });
       }
     }
-    plates[t.plate].pieces.push(...pieces);
-    letters.push({ char: t.char, supported: Boolean(t.glyph), plate: t.plate, pieces });
+    strip.pieces.push(...pieces);
+    letters.push({ char: t.char, supported: Boolean(t.glyph), plate: 0, pieces });
     letterNo += 1;
   }
-  return finalize({ view: 'volume', size, baseplate, name: normalizeName(name), plates, letters, bp, layers });
+  return finalize({ view: 'volume', size, baseplate, name: normalizeName(name), plates: [strip], letters, bp, layers });
 }
 
 export function layoutName(name, { view = 'flat', size = 'm', baseplate = '16x32' } = {}) {
@@ -229,7 +238,8 @@ function finalize(model) {
   const pieces = [...map.values()].sort(
     (a, b) => area(a.dims) - area(b.dims) || a.dims.localeCompare(b.dims) || COLOR_CYCLE.indexOf(a.color) - COLOR_CYCLE.indexOf(b.color),
   );
-  const baseplateCount = model.name.trim() ? model.plates.length : 1;
+  // A plate object can be a strip of several baseplates joined edge to edge.
+  const baseplateCount = model.plates.reduce((n, p) => n + (p.segments ?? 1), 0);
   const inventory = [
     { key: `baseplate:${model.baseplate}`, kind: 'baseplate', dims: model.baseplate, color: 'grey', count: baseplateCount, part: model.bp.part },
     ...pieces,
@@ -241,7 +251,7 @@ function finalize(model) {
     bySize[d] = (bySize[d] ?? 0) + 1;
     byColor[p.color] = (byColor[p.color] ?? 0) + 1;
   }
-  const widthStuds = model.plates.length * model.bp.w;
+  const widthStuds = model.plates.reduce((n, p) => n + p.w, 0);
   const heightCm = model.view === 'volume' ? model.layers * BRICK_CM + PLATE_CM : PLATE_CM * 2;
   return {
     ...model,

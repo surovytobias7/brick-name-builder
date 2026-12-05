@@ -70,20 +70,28 @@ export function createVolumeScene(host) {
     const boxes = {};
     const studs = {};
     const push = (bucket, key, v) => (bucket[key] ??= []).push(v);
-    const totalW = model.plates.length * model.bp.w + (model.plates.length - 1) * PLATE_GAP;
+    const totalW = model.plates.reduce((n, p) => n + p.w, 0) + (model.plates.length - 1) * PLATE_GAP;
     const ox = -totalW / 2;
     const oz = -model.bp.h / 2;
     let maxLayer = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
 
     model.plates.forEach((plate, pi) => {
-      const px = ox + pi * (plate.w + PLATE_GAP);
-      push(boxes, 'baseplate', [px + plate.w / 2, PLATE_H / 2, oz + plate.h / 2, plate.w, PLATE_H, plate.h]);
+      const px = ox + model.plates.slice(0, pi).reduce((n, p) => n + p.w + PLATE_GAP, 0);
+      // A strip of joined baseplates: one slab per baseplate with a hairline seam between them.
+      const segW = plate.w / (plate.segments ?? 1);
+      for (let s = 0; s < (plate.segments ?? 1); s++) {
+        push(boxes, 'baseplate', [px + s * segW + segW / 2, PLATE_H / 2, oz + plate.h / 2, segW - 0.06, PLATE_H, plate.h]);
+      }
       for (let x = 0; x < plate.w; x++) {
         for (let z = 0; z < plate.h; z++) push(studs, 'baseplate', [px + x + 0.5, PLATE_H + STUD_H / 2, oz + z + 0.5, 1, 1, 1]);
       }
       for (const b of plate.pieces) {
         const y0 = PLATE_H + b.z * BRICK_H;
         maxLayer = Math.max(maxLayer, b.z + 1);
+        minX = Math.min(minX, px + b.x);
+        maxX = Math.max(maxX, px + b.x + b.w);
         push(boxes, b.color, [px + b.x + b.w / 2, y0 + BRICK_H / 2, oz + b.y + b.h / 2, b.w - SEAM, BRICK_H - SEAM / 2, b.h - SEAM]);
         for (let x = 0; x < b.w; x++) {
           for (let z = 0; z < b.h; z++) push(studs, b.color, [px + b.x + x + 0.5, y0 + BRICK_H + STUD_H / 2, oz + b.y + z + 0.5, 1, 1, 1]);
@@ -93,19 +101,31 @@ export function createVolumeScene(host) {
 
     for (const [k, list] of Object.entries(boxes)) g.add(instanced(geo.box, mats[k], list));
     for (const [k, list] of Object.entries(studs)) g.add(instanced(geo.stud, mats[k], list));
-    return { group: g, width: totalW, depth: model.bp.h, height: PLATE_H + maxLayer * BRICK_H };
+    // Frame the letters themselves; with no letters, frame the empty baseplate.
+    const hasLetters = maxX > minX;
+    return {
+      group: g,
+      width: totalW,
+      depth: model.bp.h,
+      height: PLATE_H + maxLayer * BRICK_H,
+      lettersW: hasLetters ? maxX - minX : totalW,
+      centerX: hasLetters ? (minX + maxX) / 2 : 0,
+    };
   }
 
-  function fit({ width, depth, height }) {
+  function fit({ width, depth, height, lettersW, centerX }) {
     // Frame the letters (not the whole empty baseplate depth) so the name fills the view.
-    const radius = Math.max(width * 0.7, height * 1.6, 10) / 2;
-    const aspect = camera.aspect;
-    const fovH = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect);
-    const dist = (radius * 1.02) / Math.tan(Math.min(fovH, THREE.MathUtils.degToRad(camera.fov)) / 2);
-    const target = new THREE.Vector3(0, height * 0.3, 0);
+    // Fit the name's width to the horizontal FOV and its height to the vertical FOV.
+    const halfW = Math.max(lettersW * 1.22, 14) / 2;
+    const halfH = Math.max(height * 2.2, 8) / 2;
+    const fovV = THREE.MathUtils.degToRad(camera.fov);
+    const fovH = 2 * Math.atan(Math.tan(fovV / 2) * camera.aspect);
+    const dist = Math.max(halfW / Math.tan(fovH / 2), halfH / Math.tan(fovV / 2)) + depth * 0.25;
+    const target = new THREE.Vector3(centerX, height * 0.42, 0);
     controls.target.copy(target);
     // Slightly above and in front, turned a little to show the depth of the letters.
-    const dir = new THREE.Vector3(-0.12, 0.42, 1).normalize();
+    // Low, slightly-left three-quarter view, like looking at letters standing on a table.
+    const dir = new THREE.Vector3(-0.22, 0.3, 1).normalize();
     camera.position.copy(target).addScaledVector(dir, dist);
     controls.minDistance = dist * 0.3;
     controls.maxDistance = dist * 2.5;
@@ -140,7 +160,7 @@ export function createVolumeScene(host) {
     group = built.group;
     scene.add(group);
     // Refit only when the footprint changes, so typing does not reset a rotated view.
-    const extent = `${built.width}x${built.depth}x${Math.round(built.height)}`;
+    const extent = `${built.width}x${built.depth}x${Math.round(built.height)}x${Math.round(built.lettersW / 4)}`;
     if (firstFit || extent !== lastExtent) fit(built);
     lastExtent = extent;
     firstFit = false;

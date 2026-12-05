@@ -41,7 +41,8 @@ export function volumeSvg(model, label) {
   const KY = 0.38;
   const GAP = 2;
   const depth = model.bp.h;
-  const totalW = model.plates.length * model.bp.w + (model.plates.length - 1) * GAP;
+  const totalW = model.plates.reduce((n, p) => n + p.w, 0) + (model.plates.length - 1) * GAP;
+  const plateX = (pi) => model.plates.slice(0, pi).reduce((n, p) => n + p.w + GAP, 0);
   const P = (x, h, d) => [x * U + d * U * KX, -h - d * U * KY];
   const pts = (list) => list.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const shapes = [];
@@ -68,13 +69,14 @@ export function volumeSvg(model, label) {
   };
 
   model.plates.forEach((plate, pi) => {
-    const ox = pi * (plate.w + GAP);
-    box(ox, plate.w, 0, PH, 0, depth, '#6a695e', 'rgba(0,0,0,.25)');
+    const ox = plateX(pi);
+    const segW = plate.w / (plate.segments ?? 1);
+    for (let s = 0; s < (plate.segments ?? 1); s++) box(ox + s * segW, segW, 0, PH, 0, depth, '#6a695e', 'rgba(0,0,0,.25)');
     for (let d = depth - 1; d >= 0; d--) for (let x = 0; x < plate.w; x++) stud(ox + x, PH, d, '#6a695e');
   });
   // Back rows first, then bottom layers, then left to right.
   const bricks = model.plates
-    .flatMap((plate, pi) => plate.pieces.map((b) => ({ ...b, ox: pi * (plate.w + GAP), d0: depth - b.y - b.h })))
+    .flatMap((plate, pi) => plate.pieces.map((b) => ({ ...b, ox: plateX(pi), d0: depth - b.y - b.h })))
     .sort((a, b) => b.d0 - a.d0 || a.z - b.z || a.ox + a.x - (b.ox + b.x));
   for (const b of bricks) {
     const h0 = PH + b.z * BH;

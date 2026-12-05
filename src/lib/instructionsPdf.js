@@ -3,7 +3,7 @@
 // Browser-only (uses <canvas>); loaded on demand from the generator.
 import { jsPDF } from 'jspdf';
 import { COLOR_CYCLE } from './layout.js';
-import { renderBoxes, piecesToBoxes, baseplateBox, pieceBox } from './isoRender.js';
+import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox } from './isoRender.js';
 
 const PAGE = { w: 297, h: 210 }; // A4 landscape, mm
 const STEP_BG = '#d6e4f1'; // pale blue step pages
@@ -182,13 +182,13 @@ function buildSteps(model) {
 }
 
 function plateScene(model, pi, pieces) {
-  return [baseplateBox(model.bp.w, model.bp.h), ...piecesToBoxes(pieces, model.bp.h)];
+  return [...baseplateBoxes(model.plates[pi]), ...piecesToBoxes(pieces, model.bp.h)];
 }
 
 function fullScene(model) {
   return model.plates.flatMap((plate, pi) => {
-    const ox = pi * (model.bp.w + PLATE_GAP);
-    return [baseplateBox(model.bp.w, model.bp.h, ox), ...piecesToBoxes(plate.pieces, model.bp.h, { offsetX: ox })];
+    const ox = model.plates.slice(0, pi).reduce((n, p) => n + p.w + PLATE_GAP, 0);
+    return [...baseplateBoxes(plate, ox), ...piecesToBoxes(plate.pieces, model.bp.h, { offsetX: ox })];
   });
 }
 

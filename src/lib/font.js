@@ -39,10 +39,17 @@ export const SPACE_COLS = 2;
 // are doubled, which keeps every glyph readable without a second font.
 const TALL_ROW_MAP = [0, 1, 1, 2, 3, 3, 4];
 
-export function glyphFor(char, tall = false) {
-  const g = GLYPHS[char];
+// Wide 3D letters (M and L) double the outer columns: 5 → 7 columns (3 → 5 for I),
+// which gives 2-stud-thick stems that stand up better.
+const WIDE_COL_MAP = { 5: [0, 0, 1, 2, 3, 4, 4], 3: [0, 0, 1, 2, 2] };
+export const WIDE_BLANK_COLS = 7;
+
+export function glyphFor(char, tall = false, wide = false) {
+  let g = GLYPHS[char];
   if (!g) return null;
-  return tall ? TALL_ROW_MAP.map((r) => g[r]) : g;
+  if (tall) g = TALL_ROW_MAP.map((r) => g[r]);
+  if (wide) g = g.map((row) => WIDE_COL_MAP[row.length].map((c) => row[c]).join(''));
+  return g;
 }
 
 export function isSupported(char) {
