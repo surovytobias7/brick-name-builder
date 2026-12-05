@@ -161,3 +161,11 @@ test('3D: every brick of every letter is held (no floating bricks), all sizes', 
     }
   }
 });
+
+test('popular Slovak names (and Ada, Adriana, Peta, Petra, Iveta, Dusan) build cleanly in 2D and 3D', async () => {
+  const { DEFAULT_NAMES, checkName } = await import('../scripts/check-names.mjs');
+  for (const name of DEFAULT_NAMES) {
+    const report = checkName(name);
+    assert.deepEqual(report.issues, [], `${name}: ${report.issues.join('; ')}`);
+  }
+});
