@@ -77,14 +77,44 @@ test('custom booklet text drops emoji and respects the length limit', async () =
   assert.equal(cleanText('x'.repeat(900), LIMITS.note).length, LIMITS.note);
 });
 
-test('every design uses exactly one baseplate', async () => {
+test('every design uses exactly one baseplate, letters side by side in one row', async () => {
   const { layoutName } = await import('../src/lib/layout.js');
   for (const view of ['flat', 'volume']) {
-    const m = layoutName('TOBIAS', { view, size: 'auto', baseplate: '32x32' });
+    const m = layoutName('LIAM', { view, size: 's', baseplate: '32x32' });
+    assert.ok(m.fits);
     assert.equal(m.plates.length, 1);
     assert.equal(m.inventory.find((i) => i.kind === 'baseplate').count, 1);
+    // One row: every piece sits on the same depth row (3D) / the same band (2D).
+    const ys = m.plates[0].pieces.map((p) => p.y);
+    if (view === 'volume') assert.equal(new Set(ys).size, 1);
+    else assert.ok(Math.max(...m.plates[0].pieces.map((p) => p.y + p.h)) - Math.min(...ys) <= 5, 'one line of 5-stud letters');
     for (const p of m.plates[0].pieces) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= 32 && p.y + p.h <= 32);
   }
+});
+
+test('short names are centred on the baseplate', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  const m = layoutName('LIAM', { view: 'volume', size: 's', baseplate: '16x32' });
+  const xs = m.plates[0].pieces;
+  const left = Math.min(...xs.map((p) => p.x));
+  const right = 32 - Math.max(...xs.map((p) => p.x + p.w));
+  assert.ok(Math.abs(left - right) <= 1, `left ${left} vs right ${right}`);
+});
+
+test('3D: only the bottom layer must fit; letter tops may overhang the edges', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  // T at L: 14-stud bar on a 2-stud stem. Two Ts need the stems + what lies between them.
+  const tt = layoutName('TT', { view: 'volume', size: 'l', baseplate: '16x16' });
+  assert.equal(tt.need.w, 17);
+  assert.equal(tt.fits, false);
+  const fits = layoutName('TT', { view: 'volume', size: 'l', baseplate: '16x17' });
+  assert.ok(fits.fits);
+  const bottom = fits.plates[0].pieces.filter((p) => p.z === 0);
+  for (const p of bottom) assert.ok(p.x >= 0 && p.x + p.w <= 17, 'bottom layer stays on the plate');
+  const all = fits.plates[0].pieces;
+  assert.ok(Math.min(...all.map((p) => p.x)) < 0 && Math.max(...all.map((p) => p.x + p.w)) > 17, 'bars overhang both edges');
+  // 2D has no overhang: everything lies on the plate.
+  assert.equal(layoutName('TT', { view: 'flat', size: 'l', baseplate: '16x16' }).fits, false);
 });
 
 test('too-small baseplate is reported with suggestions', async () => {
@@ -93,28 +123,19 @@ test('too-small baseplate is reported with suggestions', async () => {
   assert.equal(m.fits, false);
   assert.equal(m.totalPieces, 0);
   const fix = suggestFixes('TOBIAS', { view: 'volume', size: 'l', baseplate: '16x32' });
-  assert.equal(fix.size, 'm');
-  assert.ok(layoutName('TOBIAS', { view: 'volume', size: 'l', baseplate: fix.baseplate }).fits);
+  assert.equal(fix.size, 's');
+  assert.equal(fix.baseplate, null); // even 48x48 is too narrow at L
+  assert.equal(suggestFixes('TOBIAS', { view: 'flat', size: 'auto', baseplate: '16x32' }).baseplate, '48x48');
 });
 
 test('auto size picks the largest letters that fit; custom baseplates work', async () => {
   const { layoutName, plateSpec } = await import('../src/lib/layout.js');
   assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x32' }).size, 'm');
-  // LIAM at L is 55 studs wide: too wide for one row on 48x48, fine on a custom 16x64.
+  // LIAM at L stands on 59 studs (L and M have full-width bottoms): M on 48x48, L on a custom 16x64.
   assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '48x48' }).size, 'm');
   assert.equal(layoutName('LIAM', { view: 'volume', size: 'auto', baseplate: '16x64' }).size, 'l');
-  const wide = layoutName('TOBIAS', { view: 'volume', size: 'm', baseplate: '16x48' });
-  assert.ok(wide.fits);
-  assert.equal(wide.lines, 1);
+  assert.equal(layoutName('TOBIAS', { view: 'volume', size: 'auto', baseplate: '16x48' }).size, 'm');
   assert.equal(plateSpec('4x200'), null);
-});
-
-test('3D wraps into rows on a deep baseplate', async () => {
-  const { layoutName } = await import('../src/lib/layout.js');
-  const m = layoutName('TOBIAS', { view: 'volume', size: 'm', baseplate: '16x32' });
-  assert.ok(m.fits);
-  assert.equal(m.lines, 2);
-  assert.equal(new Set(m.plates[0].pieces.map((p) => p.y)).size, 2);
 });
 
 test('stored booklet texts: old format migrates, junk is cleaned', async () => {

@@ -8,7 +8,7 @@ Available in **English, Spanish and Slovak** (`/`, `/es.html`, `/sk.html`).
 
 ## Features
 
-- **Generator** (React): name input (A–Z, max 20 chars), 2D/3D view toggle, baseplate choice (16×16, 16×32, 32×32, 48×48 or a custom size from 8 to 96 studs) and letter size Auto/S/M/L. The name always goes on **one** baseplate: it wraps onto extra lines/rows when needed, Auto picks the largest letters that fit (in 3D preferring a single row), and if it does not fit the app says how many studs it needs and offers a smaller size or a bigger baseplate. Settings sync to the URL (`?name=LIAM&view=volume&size=l&plate=16x48`).
+- **Generator** (React): name input (A–Z, max 20 chars), 2D/3D view toggle, baseplate choice (16×16, 16×32, 32×32, 48×48 or a custom size from 8 to 96 studs) and letter size Auto/S/M/L. The name always stands in **one row on one baseplate**: centred when short, spread from edge to edge when long. In 3D only the bottom layer (the bricks on the baseplate) has to fit, so the tops of the first and last letters may overhang the edges, like the bar of a T. Auto picks the largest letters that fit; if nothing fits, the app says how many studs the name needs and asks for another name or baseplate, offering a smaller size or a bigger standard baseplate. Settings sync to the URL (`?name=LIAM&view=volume&size=l&plate=16x48`).
 - **Flat mosaic**: CSS-rendered plates with studs on a stud-grid baseplate. Long names spread over several baseplates.
 - **3D view** (three.js, lazy-loaded): instanced bricks and studs, soft shadows, drag to spin, scroll to zoom.
 - **Piece inventory**: counts per size and colour. Flat mosaics use only 1- and 2-stud plates; 3D letters use 2×N bricks with staggered joints, so no seam repeats on the next layer.
@@ -57,6 +57,6 @@ vite.config.js                 multi-page build + static page plugin
 
 - **Branding & design**: own name, logo and visual identity: dark ink + violet palette, Fredoka/Nunito fonts (self-hosted, SIL OFL, see `public/fonts`), a two-column "studio" layout with segmented controls, summary chips and a tile-based piece list. Only the features follow the reference.
 - **Letter shapes**: the brick alphabet is an original design, so piece counts differ from the reference's.
-- **3D letters**: one row (or several rows on a deep baseplate) on a single baseplate; 5×7, 7×7 and 14×14 (studs × layers) at S, M and L. The reference spreads long names over several baseplates instead.
+- **3D letters**: one row on a single baseplate, with letter tops allowed to overhang the edges; 5×7, 7×7 and 14×14 (studs × layers) at S, M and L. The reference spreads long names over several baseplates instead.
 - **No analytics, no shop links**: the reference's Amazon affiliate button is left out; the build box only offers the PDF instructions.
 - **Not verifiable**: the reference's exact PDF and back-end behaviour could not be inspected. The booklet is an independent implementation.

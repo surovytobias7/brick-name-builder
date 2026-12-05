@@ -18,7 +18,13 @@ export default function NoFit({ model, size, onFix }) {
       </div>
       <h3 className="no-fit__title">{t.noFitTitle}</h3>
       <p className="no-fit__body">
-        {t.noFitBody(model.need.w, model.size.toUpperCase(), model.bp.h, model.bp.w)}
+        {t.noFitBody(model.need.w, model.size.toUpperCase(), plateLabel(model.baseplate))}
+        {model.view === 'volume' && (
+          <>
+            <br />
+            <small>{t.noFitHint3d}</small>
+          </>
+        )}
       </p>
       {fixes.size || fixes.baseplate ? (
         <>

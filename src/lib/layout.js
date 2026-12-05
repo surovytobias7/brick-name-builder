@@ -44,8 +44,6 @@ const FLAT_LENGTHS = { 1: [8, 6, 4, 3, 2, 1], 2: [10, 8, 6, 4, 3, 2, 1] };
 const VOLUME_SCALE = { s: { x: 1, y: 1, wide: false }, m: { x: 1, y: 1, wide: true }, l: { x: 2, y: 2, wide: true } };
 const BRICK_LENGTHS = [6, 4, 3, 2, 1];
 const VOLUME_DEPTH = 2;
-/** Distance between rows of standing letters on a deep baseplate (2 deep + 6 free). */
-const VOLUME_ROW_PITCH = 8;
 
 const GAP = 1; // studs between letters and between lines
 
@@ -90,44 +88,6 @@ function tokenize(name, tall, wide = false) {
   });
 }
 
-/**
- * Greedy line/plate packing. Each token gets {plate, line, x}.
- * Returns number of plates used and the line count per plate.
- */
-function pack(tokens, widthOf, plateW, linesPerPlate) {
-  let plate = 0;
-  let line = 0;
-  let x = 0;
-  let lineHasContent = false;
-  const linesUsed = [1];
-  for (const t of tokens) {
-    const w = widthOf(t);
-    if (t.space && !lineHasContent) {
-      t.skip = true;
-      continue;
-    }
-    if (lineHasContent && x + w > plateW) {
-      line += 1;
-      x = 0;
-      lineHasContent = false;
-      if (line >= linesPerPlate) {
-        plate += 1;
-        line = 0;
-        linesUsed.push(0);
-      }
-      linesUsed[plate] = line + 1;
-      if (t.space) {
-        t.skip = true;
-        continue;
-      }
-    }
-    Object.assign(t, { plate, line, x });
-    x += w + GAP;
-    lineHasContent = true;
-  }
-  return { plateCount: plate + 1, linesUsed };
-}
-
 function colorAt(letterIndex, row, run) {
   return COLOR_CYCLE[(letterIndex + row + run) % COLOR_CYCLE.length];
 }
@@ -145,44 +105,58 @@ export function plateSpec(key) {
   return { key: `${h}x${w}`, w, h, part: BASEPLATES[`${h}x${w}`]?.part ?? '', standard: Boolean(BASEPLATES[`${h}x${w}`]) };
 }
 
-/** Flat mosaic: the whole name on ONE baseplate, wrapping onto extra lines if needed. */
+/**
+ * Place a row of tokens side by side with a 1-stud gap; returns each token's x
+ * (relative to the row start) and the total row width. Leading/trailing and
+ * repeated spaces are dropped.
+ */
+function rowOf(tokens, widthOf) {
+  const kept = tokens.filter((t, i, all) => !(t.space && (i === 0 || all[i - 1].space)));
+  while (kept.length && kept[kept.length - 1].space) kept.pop();
+  let x = 0;
+  for (const t of kept) {
+    t.x = x;
+    x += widthOf(t) + GAP;
+  }
+  return { row: kept, width: Math.max(0, x - GAP) };
+}
+
+/**
+ * Where the row starts on the baseplate. A short name is centred; a long one
+ * spreads towards both edges. `footLeft`/`footRight` bound the part that must
+ * stand on the plate: the whole row in 2D, only the bottom layer in 3D, where
+ * the upper parts of the first and last letters may overhang the edges.
+ */
+function rowStart(plateW, rowWidth, footLeft, footRight) {
+  const centred = Math.floor((plateW - rowWidth) / 2);
+  return Math.min(Math.max(centred, -footLeft), plateW - footRight);
+}
+
+/** Flat mosaic: the whole name in ONE line on ONE baseplate, every plate on the baseplate. */
 export function layoutFlat(name, size = 'm', baseplate = '16x32') {
   const s = FLAT_SCALE[size] ?? 2;
   const bp = plateSpec(baseplate) ?? plateSpec('16x32');
   const lineH = GLYPH_ROWS * s;
-  const linesPerPlate = Math.floor((bp.h + GAP) / (lineH + GAP));
-  const tokens = tokenize(name, false);
-  const visible = tokens.filter((t) => !t.space);
-  // Space needed to lay the name out on a single line.
-  const need = {
-    w: tokens.reduce((sum, t, i) => sum + t.cols * s + (i ? GAP : 0), 0),
-    h: lineH,
-  };
-  const tooWide = visible.some((t) => t.cols * s > bp.w);
-  const packed = linesPerPlate > 0 && !tooWide ? pack(tokens, (t) => t.cols * s, bp.w, linesPerPlate) : null;
-  const fits = Boolean(packed && packed.plateCount === 1);
+  const { row, width } = rowOf(tokenize(name, false), (t) => t.cols * s);
+  const need = { w: width, h: lineH };
+  const fits = width <= bp.w && lineH <= bp.h;
 
   const plate = { w: bp.w, h: bp.h, pieces: [] };
   const letters = [];
   if (fits) {
-    const used = packed.linesUsed[0];
-    const offsetY = Math.floor((bp.h - (used * lineH + (used - 1) * GAP)) / 2);
-    // Centre every line horizontally on the baseplate.
-    const lineWidth = {};
-    for (const t of tokens) if (!t.skip && !t.space) lineWidth[t.line] = Math.max(lineWidth[t.line] ?? 0, t.x + t.cols * s);
+    const x0 = rowStart(bp.w, width, 0, width);
+    const y0 = Math.floor((bp.h - lineH) / 2);
     let letterNo = 0;
-    for (const t of tokens) {
-      if (t.skip || t.space) continue;
-      const baseY = offsetY + t.line * (lineH + GAP);
-      const baseX = t.x + Math.floor((bp.w - lineWidth[t.line]) / 2);
+    for (const t of row) {
+      if (t.space) continue;
       const pieces = [];
       if (t.glyph) {
-        t.glyph.forEach((row, r) => {
-          runsOf(row).forEach((run, ri) => {
+        t.glyph.forEach((glyphRow, r) => {
+          runsOf(glyphRow).forEach((run, ri) => {
             const color = colorAt(letterNo, r, ri);
-            let y = baseY + r * s;
+            let y = y0 + r * s;
             for (const stripH of FLAT_STRIPS[s]) {
-              let x = baseX + run.start * s;
+              let x = x0 + t.x + run.start * s;
               for (const len of splitRun(run.len * s, FLAT_LENGTHS[stripH])) {
                 pieces.push({ kind: 'plate', x, y, w: len, h: stripH, color, letter: letters.length });
                 x += len;
@@ -197,42 +171,45 @@ export function layoutFlat(name, size = 'm', baseplate = '16x32') {
       letterNo += 1;
     }
   }
-  return finalize({ view: 'flat', size, baseplate: bp.key, name: normalizeName(name), plates: [plate], letters, bp, fits, need, lines: fits ? packed.linesUsed[0] : 0 });
+  return finalize({ view: 'flat', size, baseplate: bp.key, name: normalizeName(name), plates: [plate], letters, bp, fits, need });
 }
 
 /**
- * Standing letters: 2-stud-deep walls of 2xN bricks with staggered joints, on ONE
- * baseplate. One centred row when it fits; on deeper baseplates the name wraps
- * into rows VOLUME_ROW_PITCH studs apart (first row at the back).
+ * Standing letters: 2-stud-deep walls of 2xN bricks with staggered joints, in ONE
+ * row side by side on ONE baseplate. Only the bottom layer has to be on the plate:
+ * the tops of the first and last letters (e.g. the bar of a T) may overhang the edges.
  */
 export function layoutVolume(name, size = 'm', baseplate = '16x32') {
   const sc = VOLUME_SCALE[size] ?? VOLUME_SCALE.m;
   const bp = plateSpec(baseplate) ?? plateSpec('16x32');
-  const tokens = tokenize(name, true, sc.wide).filter((t, i, all) => !(t.space && (i === 0 || all[i - 1].space)));
-  while (tokens.length && tokens[tokens.length - 1].space) tokens.pop();
   const rows = GLYPH_ROWS + 2;
   const layers = rows * sc.y;
   const widthOf = (t) => t.cols * sc.x;
+  const { row, width } = rowOf(tokenize(name, true, sc.wide), widthOf);
 
-  const need = { w: tokens.reduce((sum, t, i) => sum + widthOf(t) + (i ? GAP : 0), 0), h: VOLUME_DEPTH };
-  const maxRows = bp.h >= VOLUME_DEPTH ? Math.floor((bp.h - VOLUME_DEPTH) / VOLUME_ROW_PITCH) + 1 : 0;
-  const tooWide = tokens.some((t) => !t.space && widthOf(t) > bp.w);
-  const packed = maxRows > 0 && !tooWide ? pack(tokens, widthOf, bp.w, maxRows) : null;
-  const fits = Boolean(packed && packed.plateCount === 1);
-  const lines = fits ? packed.linesUsed[0] : 0;
+  // Footprint of the bottom layer: from the first to the last brick touching the baseplate.
+  let footLeft = Infinity;
+  let footRight = -Infinity;
+  for (const t of row) {
+    if (!t.glyph) continue;
+    for (const run of runsOf(t.glyph[rows - 1])) {
+      footLeft = Math.min(footLeft, t.x + run.start * sc.x);
+      footRight = Math.max(footRight, t.x + (run.start + run.len) * sc.x);
+    }
+  }
+  const hasBricks = footRight > footLeft;
+  const footprint = hasBricks ? footRight - footLeft : 0;
+  const need = { w: footprint, h: VOLUME_DEPTH, row: width };
+  const fits = footprint <= bp.w && VOLUME_DEPTH <= bp.h;
 
   const plate = { w: bp.w, h: bp.h, pieces: [] };
   const letters = [];
   if (fits) {
-    const span = (lines - 1) * VOLUME_ROW_PITCH + VOLUME_DEPTH;
-    const zTop = Math.floor((bp.h - span) / 2);
-    const lineWidth = {};
-    for (const t of tokens) if (!t.skip && !t.space) lineWidth[t.line] = Math.max(lineWidth[t.line] ?? 0, t.x + widthOf(t));
+    const x0 = hasBricks ? rowStart(bp.w, width, footLeft, footRight) : Math.floor((bp.w - width) / 2);
+    const z0 = Math.floor((bp.h - VOLUME_DEPTH) / 2);
     let letterNo = 0;
-    for (const t of tokens) {
-      if (t.skip || t.space) continue;
-      const x0 = t.x + Math.floor((bp.w - lineWidth[t.line]) / 2);
-      const z0 = zTop + t.line * VOLUME_ROW_PITCH;
+    for (const t of row) {
+      if (t.space) continue;
       const pieces = [];
       if (t.glyph) {
         for (let layer = 0; layer < layers; layer++) {
@@ -242,7 +219,7 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
             let parts = splitRun(run.len * sc.x, BRICK_LENGTHS);
             // Brick bond: odd layers lay the same run in reverse order so seams never line up.
             if (layer % 2 === 1) parts = parts.reverse();
-            let x = x0 + run.start * sc.x;
+            let x = x0 + t.x + run.start * sc.x;
             for (const len of parts) {
               pieces.push({ kind: 'brick', x, y: z0, z: layer, w: len, h: VOLUME_DEPTH, color, letter: letters.length });
               x += len;
@@ -255,7 +232,7 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
       letterNo += 1;
     }
   }
-  return finalize({ view: 'volume', size, baseplate: bp.key, name: normalizeName(name), plates: [plate], letters, bp, layers, fits, need, lines });
+  return finalize({ view: 'volume', size, baseplate: bp.key, name: normalizeName(name), plates: [plate], letters, bp, layers, fits, need });
 }
 
 const layoutFor = (name, view, size, plate) => (view === 'volume' ? layoutVolume(name, size, plate) : layoutFlat(name, size, plate));
@@ -265,13 +242,6 @@ const SIZES_DESC = ['l', 'm', 's'];
 
 function withSize(name, view, size, plate) {
   if (size !== 'auto') return { ...layoutFor(name, view, size, plate), sizeAuto: false };
-  // 3D: rows of tall letters hide each other, so prefer the largest size that fits in ONE row.
-  if (view === 'volume') {
-    for (const s of SIZES_DESC) {
-      const m = layoutFor(name, view, s, plate);
-      if (m.fits && m.lines === 1) return { ...m, sizeAuto: true };
-    }
-  }
   for (const s of SIZES_DESC) {
     const m = layoutFor(name, view, s, plate);
     if (m.fits) return { ...m, sizeAuto: true };
@@ -280,21 +250,19 @@ function withSize(name, view, size, plate) {
 }
 
 /**
- * Lay out a name on ONE baseplate.
+ * Lay out a name in one row on ONE baseplate.
  * - size: 's' | 'm' | 'l' | 'auto' (largest size that fits the baseplate)
  * - baseplate: "HxW" (depth x width in studs, standard or custom) or 'auto'
- *   (smallest standard baseplate, preferring the name on a single line).
+ *   (smallest standard baseplate it fits on).
  * Check `model.fits` before building; when false the plate is left empty.
  */
 export function layoutName(name, { view = 'flat', size = 'm', baseplate = '16x32' } = {}) {
   if (baseplate === 'auto') {
-    let fallback = null;
     for (const key of STANDARD_PLATES) {
       const m = withSize(name, view, size, key);
-      if (m.fits && m.lines === 1) return { ...m, autoPlate: true };
-      if (m.fits && !fallback) fallback = m;
+      if (m.fits) return { ...m, autoPlate: true };
     }
-    return { ...(fallback ?? withSize(name, view, size, STANDARD_PLATES[STANDARD_PLATES.length - 1])), autoPlate: true };
+    return { ...withSize(name, view, size, STANDARD_PLATES[STANDARD_PLATES.length - 1]), autoPlate: true };
   }
   return { ...withSize(name, view, size, baseplate), autoPlate: false };
 }

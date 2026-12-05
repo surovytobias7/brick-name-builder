@@ -123,7 +123,8 @@ function namePage(lang, name, view) {
   const st = nameStats(name, view);
   const ot = nameStats(name, other);
   const sizes = ['s', 'm', 'l'].map((s) => ({ s, ...nameStats(name, view, s) }));
-  const t = c.name({ name, vol, st, ot, sizes, list: listWith(c), fmtSize, pct });
+  // The copy only talks about sizes that fit; the table marks the others with a dash.
+  const t = c.name({ name, vol, st, ot, sizes: sizes.filter((x) => x.fits), list: listWith(c), fmtSize, pct });
   const showcase = vol ? volumeShowcase(st.model, name.toUpperCase()) : flatShowcase(st.model, name.toUpperCase());
   const more = NAMES[lang].filter((n) => n !== name).slice(0, 4);
 
@@ -139,7 +140,7 @@ function namePage(lang, name, view) {
 <section class="seo-section" aria-labelledby="sizes"><h2 id="sizes">${t.h4}</h2><p>${t.p4}</p><table class="seo-table"><caption>${t.sizeCap}</caption><thead><tr>${t.cols
     .map((x) => `<th scope="col">${x}</th>`)
     .join('')}</tr></thead><tbody>${sizes
-    .map((x) => `<tr><th scope="row">${x.s.toUpperCase()}</th><td>${x.total}</td><td>${c.decimal(x.widthCm)} cm</td><td>${x.plate}</td></tr>`)
+    .map((x) => `<tr><th scope="row">${x.s.toUpperCase()}</th>${x.fits ? `<td>${x.total}</td><td>${c.decimal(x.widthCm)} cm</td><td>${x.plate}</td>` : '<td>—</td><td>—</td><td>—</td>'}</tr>`)
     .join('')}</tbody></table></section>
 <section class="seo-section" aria-labelledby="steps"><h2 id="steps">${t.h5}</h2><ol>${t.steps.map((s) => `<li>${s}</li>`).join('')}</ol></section>
 <section class="seo-section seo-view-switch" aria-labelledby="other"><h2 id="other">${t.otherH}</h2><p>${t.otherP}</p><p><a class="seo-view-switch__link" href="${namePath(lang, name, other)}">${t.otherCta}</a></p></section>
