@@ -12,7 +12,10 @@ const INK = '#151515';
 const BRAND_INK = '#17142c';
 const BRAND_VIOLET = '#6246ea';
 const BRAND_ORANGE = '#ff8a3d';
-const PX_PER_MM = 8; // print render resolution (~200 dpi)
+// Print render resolution: 6 px/mm ≈ 150 dpi, sharp on A4 and much smaller files than 200 dpi.
+const PX_PER_MM = 6;
+/** JPEG quality for the step renders (flat colours + outlines compress well). */
+const JPEG_QUALITY = 0.82;
 const PREVIEW_PX_PER_MM = 3.2; // on-screen preview in the booklet editor
 let PX = PX_PER_MM; // resolution used by the current build
 const ICON_MM_PER_STUD = 2.6;
@@ -70,7 +73,7 @@ function placeCanvas(doc, canvas, box, format = 'JPEG') {
   }
   const x = box.x + (box.w - w) / 2;
   const y = box.y + (box.h - h) / 2;
-  const data = format === 'PNG' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
+  const data = format === 'PNG' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', JPEG_QUALITY);
   doc.addImage(data, format, x, y, w, h, undefined, 'FAST');
   return { x, y, w, h };
 }
@@ -217,7 +220,7 @@ const RENDER_CACHE_MAX = 80;
 function cachedImage(key, make) {
   if (renderCache.has(key)) return renderCache.get(key);
   const canvas = make();
-  const img = { data: canvas.toDataURL('image/jpeg', 0.9), w: canvas.width, h: canvas.height };
+  const img = { data: canvas.toDataURL('image/jpeg', JPEG_QUALITY), w: canvas.width, h: canvas.height };
   if (renderCache.size >= RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
   renderCache.set(key, img);
   return img;
@@ -356,7 +359,8 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
   const stepNotes = custom.stepNotes ?? {};
 
   iconCache.clear();
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  // compress: deflate the page content streams (text, vector shapes) — lossless.
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
   const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
   // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
   FONT = t.pdfFont === 'dejavu' || unicodeNeeded(allText) ? await embedUnicodeFont(doc) : 'helvetica';
