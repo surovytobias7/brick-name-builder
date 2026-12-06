@@ -35,6 +35,26 @@
   box-sizing: border-box;
 }
 
+html {
+  /* No grey flash on tap: every control has its own pressed state. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select,
+summary,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+button,
+summary,
+[role='button'] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 body {
   margin: 0;
   color: var(--text);
@@ -128,9 +148,11 @@ textarea {
   transition: background-color 0.15s, color 0.15s;
 }
 
-.language-switcher button:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .language-switcher button:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 
 .language-switcher button.active {
@@ -286,8 +308,10 @@ textarea {
   touch-action: manipulation;
 }
 
-.segmented__option:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .segmented__option:hover {
+    color: var(--ink);
+  }
 }
 
 .segmented__option.is-active {
@@ -394,10 +418,12 @@ textarea {
   box-shadow: 0 4px 0 var(--violet-600);
 }
 
-.button--primary:hover {
-  background: #6d53f0;
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--violet-600);
+@media (hover: hover) and (pointer: fine) {
+  .button--primary:hover {
+    background: #6d53f0;
+    transform: translateY(-1px);
+    box-shadow: 0 5px 0 var(--violet-600);
+  }
 }
 
 .button--primary:active {
@@ -545,7 +571,7 @@ textarea {
 /* ---------- Inventory ---------- */
 .inventory__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -553,6 +579,7 @@ textarea {
 }
 
 .inventory-item {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -599,16 +626,39 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .studio__panel .controls {
-    order: 0;
+  /* One column: the cards of both columns are reordered so the preview sits
+     right under the name and the settings, where you see it while typing. */
+  .studio__panel,
+  .studio__stage {
+    display: contents;
   }
 
-  .studio__panel .summary {
+  .studio > * > .controls {
     order: 1;
   }
 
-  .studio__panel .build-card {
+  .studio > * > .preview {
     order: 2;
+  }
+
+  .studio > * > .color-controls {
+    order: 3;
+  }
+
+  .studio > * > .stock {
+    order: 4;
+  }
+
+  .studio > * > .summary {
+    order: 5;
+  }
+
+  .studio > * > .build-card {
+    order: 6;
+  }
+
+  .studio > * > .inventory {
+    order: 7;
   }
 }
 
@@ -638,7 +688,7 @@ textarea {
 
   .studio {
     gap: 1rem;
-    padding: 0.85rem 0.75rem max(1.5rem, env(safe-area-inset-bottom));
+    padding: 0.85rem max(0.75rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   }
 
   .card {
@@ -659,18 +709,25 @@ textarea {
   }
 
   .lego-volume-viewport {
-    min-height: 260px;
-    aspect-ratio: 4 / 3;
+    min-height: 220px;
+    aspect-ratio: 3 / 2;
   }
 
   .inventory__grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
   }
-}
 
-@media (max-width: 380px) {
-  .inventory__grid {
-    grid-template-columns: 1fr;
+  .inventory-item {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .stock-row {
+    padding: 0.7rem;
+  }
+
+  .stock-row__status {
+    margin-left: 0;
   }
 }
 
@@ -793,8 +850,10 @@ textarea {
   cursor: pointer;
 }
 
-.customize__clear:hover {
-  background: #fdf0ef;
+@media (hover: hover) and (pointer: fine) {
+  .customize__clear:hover {
+    background: #fdf0ef;
+  }
 }
 
 /* ---------- Custom baseplate size ---------- */
@@ -897,14 +956,17 @@ textarea {
   border: 2px solid var(--violet);
 }
 
-.button--soft:hover {
-  color: #fff;
-  background: var(--violet);
+@media (hover: hover) and (pointer: fine) {
+  .button--soft:hover {
+    color: #fff;
+    background: var(--violet);
+  }
 }
 
 /* ---------- Brick colours ---------- */
-.color-controls .segmented {
-  flex-wrap: wrap;
+.segmented[aria-labelledby='style-label'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
 .shuffle-button {
@@ -934,8 +996,10 @@ textarea {
   touch-action: manipulation;
 }
 
-.swatch-button:hover {
-  opacity: 0.8;
+@media (hover: hover) and (pointer: fine) {
+  .swatch-button:hover {
+    opacity: 0.8;
+  }
 }
 
 .swatch-button.is-on {
@@ -976,8 +1040,30 @@ textarea {
   opacity: 0.85;
 }
 
-.palette--small .swatch-button:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .palette--small .swatch-button:hover {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .palette {
+    gap: 8px;
+  }
+
+  .swatch-button {
+    width: 42px;
+    height: 34px;
+  }
+
+  .palette--small .swatch-button {
+    width: 38px;
+    height: 30px;
+  }
+
+  .segmented__option {
+    min-height: 2.75rem;
+  }
 }
 
 /* ---------- My bricks ---------- */
@@ -1083,9 +1169,11 @@ textarea {
   cursor: pointer;
 }
 
-.stock-chip__remove:hover {
-  color: var(--danger);
-  background: #fdecea;
+@media (hover: hover) and (pointer: fine) {
+  .stock-chip__remove:hover {
+    color: var(--danger);
+    background: #fdecea;
+  }
 }
 
 .stock-row__add {
@@ -1121,6 +1209,19 @@ textarea {
 
 .stock__clear {
   margin-top: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .stock-chip input {
+    width: 3.8rem;
+    min-height: 2.4rem;
+    font-size: 16px; /* iOS zooms into inputs under 16px */
+  }
+
+  .stock-chip__remove {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
 }
 
 /* ---------- Booklet editor ---------- */
@@ -1220,8 +1321,10 @@ textarea {
   cursor: pointer;
 }
 
-.editor__close:hover {
-  background: rgba(255, 255, 255, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  .editor__close:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
 }
 
 .editor__body {
@@ -1263,8 +1366,10 @@ textarea {
   box-shadow: 0 1px 4px rgba(23, 20, 44, 0.2);
 }
 
-.editor__thumb:hover {
-  background: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .editor__thumb:hover {
+    background: #fff;
+  }
 }
 
 .editor__thumb.is-active {
@@ -1376,8 +1481,10 @@ textarea {
   font-weight: 600;
 }
 
-.editor__add:hover {
-  border-color: var(--violet);
+@media (hover: hover) and (pointer: fine) {
+  .editor__add:hover {
+    border-color: var(--violet);
+  }
 }
 
 .editor__remove,

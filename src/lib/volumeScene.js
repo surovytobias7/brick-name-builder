@@ -31,6 +31,10 @@ export function createVolumeScene(host) {
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
   controls.maxPolarAngle = Math.PI * 0.49;
+  // On touch screens a vertical swipe scrolls the page; a sideways one spins the name
+  // and two fingers zoom. (OrbitControls would otherwise take every touch.)
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  if (touch) renderer.domElement.style.touchAction = 'pan-y';
 
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a8370', 1.6));
   const sun = new THREE.DirectionalLight('#ffffff', 2.2);
@@ -122,7 +126,8 @@ export function createVolumeScene(host) {
   function fit({ width, depth, height, lettersW, centerX, centerZ, rowsDepth }) {
     // Frame the letters (not the whole empty baseplate depth) so the name fills the view.
     // Fit the name's width to the horizontal FOV and its height to the vertical FOV.
-    const halfW = Math.max(lettersW * 1.22, 14) / 2;
+    // Narrow (phone) views get a smaller margin so the name is not tiny.
+    const halfW = Math.max(lettersW * (camera.aspect < 1.6 ? 1.1 : 1.22), 14) / 2;
     const multiRow = rowsDepth > 4;
     const halfH = Math.max(height * 2.2, multiRow ? rowsDepth * 1.3 + height : 8) / 2;
     const fovV = THREE.MathUtils.degToRad(camera.fov);
@@ -147,12 +152,17 @@ export function createVolumeScene(host) {
     sun.shadow.camera.updateProjectionMatrix();
   }
 
+  let lastBuilt = null;
+  let lastWidth = 0;
   function resize() {
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // A new width (phone turned, window resized) frames the name again.
+    if (lastBuilt && w !== lastWidth) fit(lastBuilt);
+    lastWidth = w;
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -170,6 +180,7 @@ export function createVolumeScene(host) {
     // Refit only when the footprint changes, so typing does not reset a rotated view.
     const extent = `${built.width}x${built.depth}x${Math.round(built.height)}x${Math.round(built.lettersW / 4)}x${Math.round(built.rowsDepth)}`;
     if (firstFit || extent !== lastExtent) fit(built);
+    lastBuilt = built;
     lastExtent = extent;
     firstFit = false;
   }

@@ -655,6 +655,7 @@ body:has(> article.site-seo) {
 
   .seo-table td,
   .seo-table th {
-    padding: 0.45rem 0.55rem;
+    padding: 0.45rem 0.4rem;
+    overflow-wrap: anywhere;
   }
 }
