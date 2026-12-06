@@ -2,7 +2,7 @@
 // cover render, wordless numbered steps with parts callouts, and a parts inventory.
 // Browser-only (uses <canvas>); loaded on demand from the generator.
 import { jsPDF } from 'jspdf';
-import { COLOR_CYCLE } from './layout.js';
+import { COLOR_ORDER } from './layout.js';
 import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox } from './isoRender.js';
 
 const PAGE = { w: 297, h: 210 }; // A4 landscape, mm
@@ -102,7 +102,7 @@ function countItems(pieces) {
     map.set(key, item);
   }
   return [...map.values()].sort(
-    (a, b) => COLOR_CYCLE.indexOf(a.color) - COLOR_CYCLE.indexOf(b.color) || a.dims.localeCompare(b.dims, undefined, { numeric: true }),
+    (a, b) => COLOR_ORDER.indexOf(a.color) - COLOR_ORDER.indexOf(b.color) || a.dims.localeCompare(b.dims, undefined, { numeric: true }),
   );
 }
 
@@ -506,7 +506,7 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
 
   // ---- Parts inventory grid ----
   const items = [...model.inventory].sort((a, b) =>
-    a.kind === 'baseplate' ? -1 : b.kind === 'baseplate' ? 1 : COLOR_CYCLE.indexOf(a.color) - COLOR_CYCLE.indexOf(b.color) || a.dims.localeCompare(b.dims, undefined, { numeric: true }),
+    a.kind === 'baseplate' ? -1 : b.kind === 'baseplate' ? 1 : COLOR_ORDER.indexOf(a.color) - COLOR_ORDER.indexOf(b.color) || a.dims.localeCompare(b.dims, undefined, { numeric: true }),
   );
   const cols = 6;
   const cellW = (PAGE.w - 24) / cols;

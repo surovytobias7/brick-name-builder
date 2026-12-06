@@ -169,3 +169,41 @@ test('popular Slovak names (and Ada, Adriana, Peta, Petra, Iveta, Dusan) build c
     assert.deepEqual(report.issues, [], `${name}: ${report.issues.join('; ')}`);
   }
 });
+
+test('colours: design styles use only the chosen palette; random is repeatable per seed', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  const { applyColors } = await import('../src/lib/colors.js');
+  for (const view of ['flat', 'volume']) {
+    const base = layoutName('TOBIAS', { view, size: 's', baseplate: '48x48' });
+    assert.ok(base.fits && base.totalPieces > 20);
+    assert.equal(applyColors(base, { mode: 'design', style: 'classic', palette: ['red', 'green', 'blue', 'yellow'] }), base);
+    const palette = ['orange', 'purple', 'white'];
+    for (const style of ['classic', 'random', 'layers', 'letters']) {
+      const m = applyColors(base, { mode: 'design', style, palette, seed: 5 });
+      assert.equal(m.totalPieces, base.totalPieces);
+      assert.ok(Object.keys(m.byColor).every((c) => palette.includes(c)), `${view} ${style}`);
+    }
+    const letters = applyColors(base, { mode: 'design', style: 'letters', palette, seed: 1 });
+    letters.letters.forEach((l, i) => assert.ok(l.pieces.every((p) => p.color === palette[i % 3])));
+    const colorsOf = (seed) => applyColors(base, { mode: 'design', style: 'random', palette, seed }).plates[0].pieces.map((p) => p.color).join();
+    assert.equal(colorsOf(7), colorsOf(7));
+    assert.notEqual(colorsOf(7), colorsOf(8));
+  }
+});
+
+test('colours: "my bricks" never uses more bricks of a colour than the user has', async () => {
+  const { layoutName } = await import('../src/lib/layout.js');
+  const { applyColors, pieceTypes, typeKey } = await import('../src/lib/colors.js');
+  const base = layoutName('ANNA', { view: 'volume', size: 'm', baseplate: '32x32' });
+  assert.ok(base.fits && base.totalPieces > 20);
+  const types = pieceTypes(base);
+  // Enough of every type except the first, which is one short.
+  const stock = Object.fromEntries(types.map((t, i) => [t.key, { blue: Math.ceil(t.count / 2), yellow: t.count - Math.ceil(t.count / 2) - (i === 0 ? 1 : 0) }]));
+  const m = applyColors(base, { mode: 'stock', stock });
+  assert.equal(m.totalPieces, base.totalPieces);
+  assert.equal(m.byColor.any, 1);
+  const used = {};
+  for (const p of m.plates[0].pieces) used[`${typeKey(p)}:${p.color}`] = (used[`${typeKey(p)}:${p.color}`] ?? 0) + 1;
+  for (const [type, counts] of Object.entries(stock)) for (const [c, n] of Object.entries(counts)) assert.ok((used[`${type}:${c}`] ?? 0) <= n);
+  assert.equal(applyColors(base, { mode: 'stock', stock: {} }).byColor.any, base.totalPieces);
+});
