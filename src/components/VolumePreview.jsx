@@ -8,6 +8,7 @@ export default function VolumePreview({ model }) {
   const hostRef = useRef(null);
   const sceneRef = useRef(null);
   const [failed, setFailed] = useState(false);
+  const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
   useEffect(() => {
     try {
@@ -31,7 +32,7 @@ export default function VolumePreview({ model }) {
       <div className="lego-volume-viewport" ref={hostRef} role="img" aria-label={model.name || 'baseplate'}>
         {failed && <p className="lego-volume-message lego-volume-message--error">{t.webglError}</p>}
       </div>
-      <p className="lego-volume-hint">{t.dragHint}</p>
+      <p className="lego-volume-hint">{coarse ? t.dragHintTouch : t.dragHint}</p>
     </div>
   );
 }
