@@ -156,17 +156,9 @@ textarea {
 }
 
 .studio__panel {
-  position: sticky;
-  top: 1rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  /* The panel scrolls on its own when it is taller than the window. */
-  max-height: calc(100vh - 2rem);
-  margin: -6px;
-  padding: 6px;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .studio__stage {
@@ -605,12 +597,6 @@ textarea {
 @media (max-width: 960px) {
   .studio {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .studio__panel {
-    position: static;
-    max-height: none;
-    overflow: visible;
   }
 
   .studio__panel .controls {
