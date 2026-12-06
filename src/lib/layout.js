@@ -2,12 +2,29 @@
 // page generator. Units are studs (1 stud = 8 mm) and brick layers (9.6 mm).
 import { glyphFor, GLYPH_ROWS, BLANK_COLS, WIDE_BLANK_COLS, SPACE_COLS, normalizeName } from './font.js';
 
+/** Brick colours the user can pick from (classic brick shades), in display order. */
 export const COLORS = {
   red: '#c91a09',
   green: '#237841',
   blue: '#0055bf',
   yellow: '#f2cd37',
+  orange: '#fe8a18',
+  lime: '#bbe90b',
+  azure: '#36aebf',
+  darkblue: '#0a3463',
+  purple: '#8e5597',
+  pink: '#e4adc8',
+  white: '#f4f4f4',
+  lightgrey: '#a0a5a9',
+  darkgrey: '#6c6e68',
+  black: '#1b2a34',
+  tan: '#e4cd9e',
+  brown: '#582a12',
+  // "My bricks" mode: a piece the user has no brick for yet.
+  any: '#d6d0ee',
 };
+/** Sort order of colours in piece lists. */
+export const COLOR_ORDER = Object.keys(COLORS);
 /** Fixed colour cycle: the same name always produces the same build. */
 export const COLOR_CYCLE = ['red', 'green', 'blue', 'yellow'];
 
@@ -159,7 +176,7 @@ export function layoutFlat(name, size = 'm', baseplate = '16x32') {
             for (const stripH of FLAT_STRIPS[s]) {
               let x = x0 + t.x + run.start * s;
               for (const len of splitRun(run.len * s, FLAT_LENGTHS[stripH])) {
-                pieces.push({ kind: 'plate', x, y, w: len, h: stripH, color, letter: letters.length });
+                pieces.push({ kind: 'plate', x, y, w: len, h: stripH, color, letter: letters.length, row: r, run: ri });
                 x += len;
               }
               y += stripH;
@@ -263,7 +280,7 @@ export function layoutVolume(name, size = 'm', baseplate = '16x32') {
       const pieces = [];
       if (t.glyph) {
         for (const b of letterBricks(t.glyph, sc, rows, layers)) {
-          pieces.push({ kind: 'brick', x: x0 + t.x + b.x, y: z0, z: b.z, w: b.w, h: VOLUME_DEPTH, color: colorAt(letterNo, b.z, b.run), letter: letters.length });
+          pieces.push({ kind: 'brick', x: x0 + t.x + b.x, y: z0, z: b.z, w: b.w, h: VOLUME_DEPTH, color: colorAt(letterNo, b.z, b.run), letter: letters.length, row: layers - 1 - b.z, run: b.run });
         }
       }
       plate.pieces.push(...pieces);
@@ -324,7 +341,8 @@ export function dimsKey(piece) {
   return `${a}x${b}`;
 }
 
-function finalize(model) {
+/** Piece list, counts and size of a model (call again after recolouring its pieces). */
+export function finalize(model) {
   const hasPieces = model.letters.some((l) => l.pieces.length);
   const all = model.plates.flatMap((p) => p.pieces);
   const map = new Map();
@@ -337,7 +355,7 @@ function finalize(model) {
   }
   const area = (d) => d.split('x').reduce((a, b) => a * Number(b), 1);
   const pieces = [...map.values()].sort(
-    (a, b) => area(a.dims) - area(b.dims) || a.dims.localeCompare(b.dims) || COLOR_CYCLE.indexOf(a.color) - COLOR_CYCLE.indexOf(b.color),
+    (a, b) => area(a.dims) - area(b.dims) || a.dims.localeCompare(b.dims) || COLOR_ORDER.indexOf(a.color) - COLOR_ORDER.indexOf(b.color),
   );
   const baseplateCount = 1;
   const inventory = [

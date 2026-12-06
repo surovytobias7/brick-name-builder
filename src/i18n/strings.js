@@ -5,11 +5,31 @@ export const LOCALES = ['en', 'es', 'sk'];
 export const HOME_PAGES = { en: '', es: 'es.html', sk: 'sk.html' };
 
 const COLOR_NAMES = {
-  en: { red: 'red', green: 'green', blue: 'blue', yellow: 'yellow', grey: 'grey' },
-  es: { red: 'roja', green: 'verde', blue: 'azul', yellow: 'amarilla', grey: 'gris' },
+  en: {
+    red: 'red', green: 'green', blue: 'blue', yellow: 'yellow', orange: 'orange', lime: 'lime', azure: 'azure', darkblue: 'dark blue',
+    purple: 'purple', pink: 'pink', white: 'white', lightgrey: 'light grey', darkgrey: 'dark grey', black: 'black', tan: 'tan',
+    brown: 'brown', grey: 'grey', any: 'any-colour',
+  },
+  es: {
+    red: 'roja', green: 'verde', blue: 'azul', yellow: 'amarilla', orange: 'naranja', lime: 'lima', azure: 'celeste', darkblue: 'azul oscuro',
+    purple: 'morada', pink: 'rosa', white: 'blanca', lightgrey: 'gris claro', darkgrey: 'gris oscuro', black: 'negra', tan: 'beige',
+    brown: 'marrón', grey: 'gris', any: 'de cualquier color',
+  },
 };
-const COLOR_NAMES_M = { red: 'rojo', green: 'verde', blue: 'azul', yellow: 'amarillo', grey: 'gris' };
-const COLOR_NAMES_SK = { red: 'červená', green: 'zelená', blue: 'modrá', yellow: 'žltá', grey: 'sivá' };
+const COLOR_NAMES_M = {
+  ...COLOR_NAMES.es, red: 'rojo', yellow: 'amarillo', purple: 'morado', white: 'blanco', black: 'negro',
+};
+const COLOR_NAMES_SK = {
+  red: 'červená', green: 'zelená', blue: 'modrá', yellow: 'žltá', orange: 'oranžová', lime: 'limetková', azure: 'tyrkysová',
+  darkblue: 'tmavomodrá', purple: 'fialová', pink: 'ružová', white: 'biela', lightgrey: 'svetlosivá', darkgrey: 'tmavosivá',
+  black: 'čierna', tan: 'béžová', brown: 'hnedá', grey: 'sivá', any: 'ľubovoľnej farby',
+};
+/** Colour names for swatch buttons (no grammatical gender). */
+const SWATCH_NAMES = {
+  en: COLOR_NAMES.en,
+  es: { ...COLOR_NAMES_M, any: 'cualquier color' },
+  sk: { ...COLOR_NAMES_SK, any: 'ľubovoľná farba' },
+};
 
 /** Slovak plural: 1 kus, 2–4 kusy, 5+ kusov. */
 export function skPlural(n, one, few, many) {
@@ -106,6 +126,35 @@ export const STRINGS = {
     instructionsGenerating: 'Building your PDF…',
     instructionsError: 'The PDF could not be created. Please try again.',
     instructionsNeedName: 'Type a name first to get instructions.',
+    colorsTitle: 'Brick colours',
+    colorModeLabel: 'Colour the name by:',
+    colorModes: { design: 'Design', stock: 'My bricks' },
+    colorModeTitles: { design: 'Pick a colour style and the colours to use', stock: 'Enter the bricks you own and build with exactly those' },
+    styleLabel: 'Style:',
+    styles: { classic: 'Classic', random: 'Random', layers: 'Stripes', letters: 'Letters' },
+    styleTitles: {
+      classic: 'Colours alternate brick by brick',
+      random: 'Random colours — shuffle until you like it',
+      layers: 'One colour per row, from top to bottom',
+      letters: 'Every letter in its own colour',
+    },
+    shuffle: '🎲 Shuffle colours',
+    paletteLabel: 'Colours to use:',
+    paletteHint: 'Tap a colour to add or remove it.',
+    colorName: (c) => SWATCH_NAMES.en[c] ?? c,
+    stockModeHint: 'Below the preview, enter how many bricks of each size and colour you have. The name is coloured with exactly those.',
+    stockTitle: 'My bricks',
+    stockIntro: 'For each piece, add the colours you have and how many. The preview uses only these bricks.',
+    stockType: (item) => (item.kind === 'plate' ? `${item.dims} plate` : `${item.dims} brick`),
+    stockNeed: (n) => `need ${n}`,
+    stockEnough: 'enough ✓',
+    stockMissing: (n) => `${n} missing`,
+    stockAdd: 'Add a colour:',
+    stockCount: (color) => `Number of ${SWATCH_NAMES.en[color]} pieces`,
+    stockRemove: (color) => `Remove ${SWATCH_NAMES.en[color]}`,
+    stockMissingNote: (n) => `${n} ${n === 1 ? 'piece has' : 'pieces have'} no brick of yours yet — shown in pale lilac (any colour will do).`,
+    stockAllSet: 'You have every brick you need. 🎉',
+    stockClear: 'Clear my bricks',
     piecesNeeded: 'Pieces needed:',
     totalPieces: (n) => `${n} pieces in total`,
     pieceLabel: (item) =>
@@ -233,6 +282,35 @@ export const STRINGS = {
     instructionsGenerating: 'Creando tu PDF…',
     instructionsError: 'No se ha podido crear el PDF. Inténtalo otra vez.',
     instructionsNeedName: 'Escribe primero un nombre para obtener las instrucciones.',
+    colorsTitle: 'Colores de las piezas',
+    colorModeLabel: 'Colorear el nombre por:',
+    colorModes: { design: 'Diseño', stock: 'Mis piezas' },
+    colorModeTitles: { design: 'Elige un estilo y los colores que quieres usar', stock: 'Indica las piezas que tienes y construye solo con ellas' },
+    styleLabel: 'Estilo:',
+    styles: { classic: 'Clásico', random: 'Aleatorio', layers: 'Franjas', letters: 'Letras' },
+    styleTitles: {
+      classic: 'Los colores se alternan pieza a pieza',
+      random: 'Colores al azar: mezcla hasta que te guste',
+      layers: 'Un color por fila, de arriba abajo',
+      letters: 'Cada letra de un color',
+    },
+    shuffle: '🎲 Mezclar colores',
+    paletteLabel: 'Colores que usar:',
+    paletteHint: 'Toca un color para añadirlo o quitarlo.',
+    colorName: (c) => SWATCH_NAMES.es[c] ?? c,
+    stockModeHint: 'Debajo de la vista previa, indica cuántas piezas de cada medida y color tienes. El nombre se colorea solo con ellas.',
+    stockTitle: 'Mis piezas',
+    stockIntro: 'Para cada pieza, añade los colores que tienes y cuántas. La vista previa usa solo estas piezas.',
+    stockType: (item) => (item.kind === 'plate' ? `placa ${item.dims}` : `ladrillo ${item.dims}`),
+    stockNeed: (n) => `necesitas ${n}`,
+    stockEnough: 'suficientes ✓',
+    stockMissing: (n) => `faltan ${n}`,
+    stockAdd: 'Añadir color:',
+    stockCount: (color) => `Número de piezas en ${SWATCH_NAMES.es[color]}`,
+    stockRemove: (color) => `Quitar ${SWATCH_NAMES.es[color]}`,
+    stockMissingNote: (n) => `${n} ${n === 1 ? 'pieza aún no tiene' : 'piezas aún no tienen'} una de las tuyas: se ven en lila claro (vale cualquier color).`,
+    stockAllSet: 'Tienes todas las piezas que necesitas. 🎉',
+    stockClear: 'Borrar mis piezas',
     piecesNeeded: 'Piezas necesarias:',
     totalPieces: (n) => `${n} piezas en total`,
     pieceLabel: (item) =>
@@ -362,6 +440,35 @@ export const STRINGS = {
     instructionsGenerating: 'Vytvára sa tvoje PDF…',
     instructionsError: 'PDF sa nepodarilo vytvoriť. Skús to znova.',
     instructionsNeedName: 'Najprv napíš meno, potom dostaneš návod.',
+    colorsTitle: 'Farby kociek',
+    colorModeLabel: 'Vyfarbiť meno podľa:',
+    colorModes: { design: 'Dizajn', stock: 'Moje kocky' },
+    colorModeTitles: { design: 'Vyber si štýl a farby, ktoré sa použijú', stock: 'Zadaj kocky, ktoré máš, a stavaj presne z nich' },
+    styleLabel: 'Štýl:',
+    styles: { classic: 'Klasika', random: 'Náhodne', layers: 'Pruhy', letters: 'Písmená' },
+    styleTitles: {
+      classic: 'Farby sa striedajú kocka po kocke',
+      random: 'Náhodné farby – zamiešaj, kým sa ti nezapáčia',
+      layers: 'Každý riadok inou farbou, zhora nadol',
+      letters: 'Každé písmeno inou farbou',
+    },
+    shuffle: '🎲 Zamiešať farby',
+    paletteLabel: 'Použité farby:',
+    paletteHint: 'Ťuknutím farbu pridáš alebo odoberieš.',
+    colorName: (c) => SWATCH_NAMES.sk[c] ?? c,
+    stockModeHint: 'Pod náhľadom zadaj, koľko kociek akého rozmeru a farby máš. Meno sa vyfarbí presne z nich.',
+    stockTitle: 'Moje kocky',
+    stockIntro: 'Pri každom dieliku pridaj farby, ktoré máš, a koľko ich je. Náhľad použije iba tieto kocky.',
+    stockType: (item) => (item.kind === 'plate' ? `platnička ${item.dims}` : `kocka ${item.dims}`),
+    stockNeed: (n) => `potrebuješ ${n}`,
+    stockEnough: 'stačí ✓',
+    stockMissing: (n) => `chýba ${n}`,
+    stockAdd: 'Pridať farbu:',
+    stockCount: (color) => `Počet kusov – ${SWATCH_NAMES.sk[color]}`,
+    stockRemove: (color) => `Odobrať ${SWATCH_NAMES.sk[color]}`,
+    stockMissingNote: (n) => `${n} ${skPlural(n, 'dielik ešte nemá', 'dieliky ešte nemajú', 'dielikov ešte nemá')} tvoju kocku – v náhľade sú svetlofialové (hodí sa akákoľvek farba).`,
+    stockAllSet: 'Máš všetky kocky, ktoré potrebuješ. 🎉',
+    stockClear: 'Vymazať moje kocky',
     piecesNeeded: 'Potrebné dieliky:',
     totalPieces: (n) => `${n} ${skPlural(n, 'dielik', 'dieliky', 'dielikov')} spolu`,
     pieceLabel: (item) =>
