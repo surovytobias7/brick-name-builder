@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { buildInstructionsPdf } from '../lib/instructionsPdf.js';
+import { buildInstructionsPdf, pdfFileName } from '../lib/instructionsPdf.js';
 import { openPdf, renderPage } from '../lib/pdfPreview.js';
 import { LIMITS, MAX_TIPS } from '../lib/customText.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
@@ -81,7 +81,7 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
  * Full-screen booklet editor: live preview of every PDF page (rendered with pdf.js)
  * and the texts of the selected page. Texts are stored via the custom-text API.
  */
-export default function BookletEditor({ model, customApi, onClose }) {
+export default function BookletEditor({ model, customApi, printLabel, onClose }) {
   const { t } = useI18n();
   const { custom, set, setNoteEnabled, setTips, setStepNote, resetFields, clear } = customApi;
   const [pages, setPages] = useState([]); // [{ meta, thumb }]
@@ -197,11 +197,12 @@ export default function BookletEditor({ model, customApi, onClose }) {
   }, [onClose]);
 
   // The preview uses low-resolution images; the download is built again at print quality.
-  const download = async () => {
+  // `twoUp`: the print layout, two A5 pages on every A4 sheet.
+  const download = async (twoUp = false) => {
     setDownloading(true);
     try {
-      const doc = await buildInstructionsPdf(model, t, custom);
-      doc.save(model.fileName ?? t.fileName(model.name.trim()));
+      const doc = await buildInstructionsPdf(model, t, custom, { twoUp });
+      doc.save(pdfFileName(model, t, twoUp));
     } finally {
       setDownloading(false);
     }
@@ -227,7 +228,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
       fields = (
         <>
           <TextField onTyping={onTyping} id="ed-cover-title" label={t.fieldTitle} value={custom.coverTitle} placeholder={defaults.coverTitle} max={LIMITS.coverTitle} onChange={(v) => set('coverTitle', v)} />
-          <TextField onTyping={onTyping} id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={defaults.coverSubtitle} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
+          <TextField onTyping={onTyping} id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={t.subtitlePlaceholder} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
           <TextField onTyping={onTyping} id="ed-dedication" label={t.dedicationLabel} value={custom.dedication} placeholder={t.dedicationPlaceholder} max={LIMITS.dedication} onChange={(v) => set('dedication', v)} />
           {!custom.noteEnabled && (
             <button type="button" className="editor__add" onClick={addNotePage}>
@@ -326,7 +327,12 @@ export default function BookletEditor({ model, customApi, onClose }) {
             <span className="editor__name">{model.name.trim()}</span>
           </h2>
           <div className="editor__bar-actions">
-            <button type="button" className="button button--primary editor__download" disabled={downloading} onClick={download}>
+            {printLabel && (
+              <button type="button" className="button button--soft editor__download" disabled={downloading} onClick={() => download(true)}>
+                {printLabel}
+              </button>
+            )}
+            <button type="button" className="button button--primary editor__download" disabled={downloading} onClick={() => download()}>
               {downloading ? t.instructionsGenerating : t.instructionsCta}
             </button>
             <button type="button" className="editor__close" onClick={onClose} aria-label={t.editorClose}>

@@ -13,6 +13,10 @@ const INK = '#151515';
 const BRAND_INK = '#17142c';
 const BRAND_VIOLET = '#6246ea';
 const BRAND_ORANGE = '#ff8a3d';
+// Cover, styled like a toy box.
+const COVER_ART = { x: 62, y: 44, w: PAGE.w - 66, h: PAGE.h - 48 }; // mm, where the model goes
+const BOX_DARK = '#101820';
+const MEGO_RED = '#e3000b';
 // Print render resolution: 6 px/mm ≈ 150 dpi, sharp on A4 and much smaller files than 200 dpi.
 const PX_PER_MM = 6;
 /** JPEG quality for the step renders (flat colours + outlines compress well). */
@@ -229,28 +233,200 @@ function renderInto(doc, key, boxes, box, background, frame = null) {
   placeImage(doc, img, box);
 }
 
-/** Vertical gradient background for the cover render. */
-function coverCanvas(boxes, wmm, hmm) {
-  const w = Math.round(wmm * PX);
-  const h = Math.round(hmm * PX);
-  const art = renderBoxes(boxes, { width: w, height: h, pad: 40 });
+/** Largest font size up to `max` at which `str` fits in `width` mm. */
+function fitFont(doc, str, max, width) {
+  doc.setFontSize(max);
+  const w = doc.getTextWidth(str);
+  if (w > width) doc.setFontSize((max * width) / w);
+}
+
+/**
+ * Wrap `str` to `width` mm in as few lines as allowed, shrinking the font (from `max` pt)
+ * until it fits; text is never cut. Up to `wrapBelow` pt it must fit on one line, below
+ * that on `maxLines` lines. Leaves the chosen size set and returns the lines.
+ */
+function fitLines(doc, str, width, max, maxLines = 1, wrapBelow = Infinity) {
+  let lines = [str];
+  for (let size = max; size >= 4; size -= 0.5) {
+    doc.setFontSize(size);
+    lines = doc.splitTextToSize(str, width);
+    if (lines.length <= (size >= wrapBelow ? 1 : maxLines)) return lines;
+  }
+  return lines;
+}
+
+/** Text with a thick outline: the stroke is drawn first so it stays outside the letters. */
+function outlinedText(doc, str, x, y, fillHex, strokeHex, width, opts = {}) {
+  draw(doc, strokeHex);
+  doc.setLineWidth(width);
+  text(doc, strokeHex);
+  doc.text(str, x, y, { ...opts, renderingMode: 'fillThenStroke' });
+  text(doc, fillHex);
+  doc.text(str, x, y, { ...opts, renderingMode: 'fill' });
+}
+
+/** The MEGO badge: a red square with white outlined lettering. */
+function drawMegoLogo(doc, x, y, size) {
+  fill(doc, MEGO_RED);
+  doc.roundedRect(x, y, size, size, size * 0.04, size * 0.04, 'F');
+  doc.setFont(FONT, 'bold');
+  fitFont(doc, 'MEGO', 80, size * 0.86);
+  doc.setLineJoin('round');
+  outlinedText(doc, 'MEGO', x + size / 2, y + size / 2 + doc.getFontSize() * 0.13, '#ffffff', '#151515', size * 0.045, { align: 'center' });
+}
+
+/** Danish flag (37 : 28) with its top left corner at x, y. */
+function drawDanishFlag(doc, x, y, w) {
+  const h = (w * 28) / 37;
+  fill(doc, '#c8102e');
+  doc.rect(x, y, w, h, 'F');
+  fill(doc, '#ffffff');
+  doc.rect(x + (w * 12) / 37, y, (w * 4) / 37, h, 'F');
+  doc.rect(x, y + (h * 12) / 28, w, (h * 4) / 28, 'F');
+}
+
+/** A made-up five-digit set number, always the same for the same name. */
+function setNumber(name) {
+  let h = 7;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 50000;
+  return String(40000 + h);
+}
+
+/**
+ * Full-page box-front picture: sky with clouds, a distant sea, a tabletop, a light strip
+ * on the left for the texts, and the model rendered into `area` (mm).
+ */
+function coverCanvas(boxes, area) {
+  const w = Math.round(PAGE.w * PX);
+  const h = Math.round(PAGE.h * PX);
+  const mm = (v) => v * PX;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#4b33c9');
-  g.addColorStop(0.6, '#a596ff');
-  g.addColorStop(1, '#f1eeff');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  const size = { width: Math.round(mm(area.w)), height: Math.round(mm(area.h)), pad: 30 };
+  const art = renderBoxes(boxes, size);
+  // The baseplates alone, framed like the full model: they set the horizon and the shadow.
+  const plates = renderBoxes(
+    boxes.filter((b) => b.base || b.color === 'baseplate'),
+    { ...size, frame: boxes },
+  );
+  const plateTop = mm(area.y) + topmostPixel(plates);
+  // The horizon sits a little behind the plates, so the model stands on the table.
+  const horizon = Math.min(h * 0.6, Math.max(h * 0.3, plateTop - mm(5)));
+  const seaH = Math.max(mm(10), Math.min(mm(26), horizon - h * 0.24));
+
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#2f86d6');
+  sky.addColorStop(0.75, '#8ccaf2');
+  sky.addColorStop(1, '#d6eefb');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  for (const [x, y, sz] of [[212, 50, 11], [128, 46, 8], [272, 24, 9]]) {
+    if (mm(y + sz * 0.3) < horizon - seaH - mm(2)) drawCloud(ctx, mm(x), mm(y), mm(sz));
+  }
+  drawSea(ctx, w, horizon - seaH, horizon, mm);
+  const ground = ctx.createLinearGradient(0, horizon, 0, h);
+  ground.addColorStop(0, '#e9e3d9');
+  ground.addColorStop(1, '#bdb4a6');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, horizon, w, h - horizon);
+  // Wet sand and a line of foam where the water meets the beach.
+  const wet = ctx.createLinearGradient(0, horizon, 0, horizon + mm(5));
+  wet.addColorStop(0, 'rgba(160, 140, 110, 0.45)');
+  wet.addColorStop(1, 'rgba(160, 140, 110, 0)');
+  ctx.fillStyle = wet;
+  ctx.fillRect(0, horizon, w, mm(5));
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.beginPath();
-  ctx.ellipse(w / 2, h * 0.8, w * 0.38, h * 0.06, 0, 0, Math.PI * 2);
+  ctx.moveTo(0, horizon - mm(0.6));
+  for (let x = 0; x <= w; x += mm(2)) ctx.lineTo(x, horizon - mm(0.6) + Math.sin(x / mm(9)) * mm(0.5));
+  for (let x = w; x >= 0; x -= mm(2)) ctx.lineTo(x, horizon + mm(0.9) + Math.sin(x / mm(7) + 1) * mm(0.6));
+  ctx.closePath();
   ctx.fill();
-  ctx.drawImage(art, 0, 0);
+  // Light strip behind the age, set number and piece count.
+  const strip = ctx.createLinearGradient(0, 0, mm(78), 0);
+  strip.addColorStop(0, 'rgba(255,255,255,0.8)');
+  strip.addColorStop(0.6, 'rgba(255,255,255,0.45)');
+  strip.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = strip;
+  ctx.fillRect(0, 0, mm(78), h);
+  // Contact shadow under the plates, then the model on top.
+  ctx.save();
+  ctx.shadowColor = 'rgba(40, 30, 20, 0.45)';
+  ctx.shadowBlur = mm(3);
+  ctx.shadowOffsetX = mm(1.2);
+  ctx.shadowOffsetY = mm(2);
+  ctx.drawImage(plates, mm(area.x), mm(area.y));
+  ctx.restore();
+  ctx.drawImage(art, mm(area.x), mm(area.y));
   return canvas;
 }
+
+/** Sea from `top` to `bottom`: deep blue at the horizon, turquoise near the shore, wave glints. */
+function drawSea(ctx, w, top, bottom, mm) {
+  const hgt = bottom - top;
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, '#1b5f9e');
+  g.addColorStop(0.45, '#2f8fcc');
+  g.addColorStop(1, '#6fd0e0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, top, w, hgt);
+  // A pale haze on the horizon line.
+  const haze = ctx.createLinearGradient(0, top, 0, top + mm(2));
+  haze.addColorStop(0, 'rgba(220, 240, 255, 0.7)');
+  haze.addColorStop(1, 'rgba(220, 240, 255, 0)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, top, w, mm(2));
+  // Short white glints, smaller and closer together far away.
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const d = rnd(); // 0 = horizon, 1 = shore
+    const y = top + mm(1.5) + d * (hgt - mm(3));
+    const len = mm(1.5 + d * 6) * (0.6 + rnd() * 0.8);
+    const x = rnd() * w;
+    ctx.lineWidth = mm(0.25 + d * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(x - len / 2, y);
+    ctx.quadraticCurveTo(x, y - mm(0.3 + d * 0.5), x + len / 2, y);
+    ctx.stroke();
+  }
+}
+
+/** First row (from the top) with a visible pixel. */
+function topmostPixel(canvas) {
+  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 40) return y;
+  }
+  return height;
+}
+
+/** A cartoon cloud: overlapping puffs with a flat, slightly shaded bottom. */
+function drawCloud(ctx, cx, cy, s) {
+  const base = cy + s * 0.3;
+  const puffs = [[-1.25, 0, 0.5], [-0.55, -0.3, 0.68], [0.3, -0.45, 0.82], [1.1, -0.05, 0.58], [0.2, 0.05, 0.6]];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cx - s * 3, cy - s * 3, s * 6, base - (cy - s * 3));
+  ctx.clip();
+  ctx.beginPath();
+  for (const [dx, dy, r] of puffs) {
+    ctx.moveTo(cx + dx * s + r * s, cy + dy * s);
+    ctx.arc(cx + dx * s, cy + dy * s, r * s, 0, Math.PI * 2);
+  }
+  const g = ctx.createLinearGradient(0, cy - s * 1.3, 0, base);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.6, '#f7fbff');
+  g.addColorStop(1, '#cfe2f3');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+}
+
 
 /** Page with the user's own text: a note card on the step-page background. */
 function drawNotePage(doc, title, note, dedication) {
@@ -312,7 +488,10 @@ function drawStepNote(doc, note) {
 /** Every text a user can change; empty values fall back to the defaults. */
 export const CUSTOM_FIELDS = ['coverTitle', 'coverSubtitle', 'dedication', 'noteTitle', 'note', 'tipsTitle', 'finalCaption', 'partsTitle', 'backText'];
 
-const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
+// Helvetica covers Latin-1, except for the few characters whose widths jsPDF's built-in
+// metrics underestimate (¼ ½ ¾ × Ð Ý Þ ð þ; text would overrun where it was measured to
+// fit). Those, and everything beyond Latin-1, use the embedded DejaVu font.
+const unicodeNeeded = (s) => /[^\u0000-\u00BB\u00BF-\u00CF\u00D1-\u00D6\u00D8-\u00DC\u00DF-\u00EF\u00F1-\u00FD\u00FF–—‘’“”…€]/.test(s);
 
 /**
  * Build the instruction booklet.
@@ -324,6 +503,12 @@ const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
  *   finalCaption, partsTitle, backText. Empty strings use the defaults.
  * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
+/** Download name; the A5 print layout gets its own suffix. */
+export function pdfFileName(model, t, twoUp = false) {
+  const name = model.fileName ?? t.fileName(model.name.trim());
+  return twoUp ? name.replace(/\.pdf$/, '-tlac-a5.pdf') : name;
+}
+
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /** Booklet texts: the user's own where given, otherwise the defaults. */
@@ -349,6 +534,7 @@ function bookletTexts(model, t, custom) {
     name,
     val,
     dedication: str(custom.dedication),
+    ownSubtitle: str(custom.coverSubtitle),
     note,
     noteEnabled: Boolean(custom.noteEnabled || note),
     tips,
@@ -371,7 +557,7 @@ export async function buildInstructionsPdf(model, t, custom = {}, options = {}) 
 
 async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}) {
   PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
-  const { name, val, dedication, note, noteEnabled, tips, stepNotes } = texts;
+  const { name, val, dedication, ownSubtitle, note, noteEnabled, tips, stepNotes } = texts;
 
   iconCache.clear();
   // compress: deflate the page content streams (text, vector shapes) — lossless.
@@ -423,47 +609,75 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     pageMeta.push(meta);
   };
 
-  // ---- Cover: full-bleed render with the title and piece count ----
+  // ---- Cover: styled like a toy box front ----
   newPage({ type: 'cover' });
   placeImage(
     doc,
-    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), PAGE.w, PAGE.h - 30)),
-    { x: 0, y: 30, w: PAGE.w, h: PAGE.h - 30 },
+    // A dedication sits under the title, so the model starts lower to keep clear of it.
+    cachedImage(`${designKey}|cover|${dedication ? 'd' : ''}`, () =>
+      coverCanvas(fullScene(model), dedication ? { ...COVER_ART, y: COVER_ART.y + 14, h: COVER_ART.h - 14 } : COVER_ART),
+    ),
+    { x: 0, y: 0, w: PAGE.w, h: PAGE.h },
   );
-  fill(doc, BRAND_INK);
-  doc.rect(0, 0, PAGE.w, 30, 'F');
-  fill(doc, BRAND_VIOLET);
-  doc.rect(0, 30, PAGE.w, 1.6, 'F');
+  doc.setLineJoin('round');
+  // Top left: the MEGO badge, and the collection name in big outlined letters.
+  drawMegoLogo(doc, 9, 10, 34);
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(30);
-  text(doc, '#ffffff');
-  doc.text(doc.splitTextToSize(val('coverTitle'), 170)[0], 14, 20);
-  doc.setFontSize(12);
-  text(doc, BRAND_ORANGE);
-  doc.text(t.brand.toUpperCase(), PAGE.w - 14, 13, { align: 'right' });
+  fitFont(doc, t.pdfCollection, 46, PAGE.w - 64);
+  outlinedText(doc, t.pdfCollection, 51, 36, '#ffffff', '#151515', 2.4);
+  // Under the badge: age and set number.
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
-  text(doc, '#d9d4ff');
-  doc.text(doc.splitTextToSize(val('coverSubtitle'), 100)[0], PAGE.w - 14, 21, { align: 'right' });
+  text(doc, BOX_DARK);
+  doc.text(t.pdfAges, 10, 56);
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(34);
+  doc.text('6+', 9.4, 70);
+  draw(doc, BOX_DARK);
+  doc.setLineWidth(0.35);
+  doc.line(10, 73.5, 47, 73.5);
+  doc.setFontSize(17);
+  doc.text(setNumber(name), 10, 81.5);
   if (dedication) {
     doc.setFont(FONT, 'bold');
-    doc.setFontSize(15);
-    const dw = Math.min(doc.getTextWidth(dedication) + 14, PAGE.w - 28);
+    // Measured without kerning, like jsPDF draws it, so the pill always holds the text.
+    const plainWidth = () => (doc.getStringUnitWidth(dedication, { doKerning: false }) * doc.internal.getFontSize()) / doc.internal.scaleFactor;
+    let size = 14;
+    doc.setFontSize(size);
+    while (size > 4 && plainWidth() > PAGE.w - 64) doc.setFontSize((size -= 0.5));
+    const line = dedication;
+    const dw = plainWidth() + 14;
     fill(doc, '#ffffff');
-    doc.roundedRect(14, 38, dw, 12, 6, 6, 'F');
+    doc.roundedRect(PAGE.w - 12 - dw, 44, dw, 11, 5.5, 5.5, 'F');
     text(doc, BRAND_INK);
-    doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 21, 46.2);
+    doc.text(line, PAGE.w - 12 - dw / 2, 51.6, { align: 'center' });
   }
-  fill(doc, '#ffffff');
-  doc.setLineWidth(0.8);
-  draw(doc, BRAND_VIOLET);
-  doc.roundedRect(PAGE.w - 52, PAGE.h - 30, 40, 18, 3, 3, 'FD');
+  // Bottom left: set name, piece count, "Made in Denmark" with the flag.
+  // Title: one line down to 12 pt, then two lines (smaller only if it still does not fit).
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(20);
-  text(doc, BRAND_INK);
-  doc.text(String(model.totalPieces), PAGE.w - 32, PAGE.h - 19.5, { align: 'center' });
-  doc.setFontSize(8);
-  doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
+  const titleLines = fitLines(doc, val('coverTitle'), 66, 20, 2, 12);
+  text(doc, BOX_DARK);
+  doc.text(titleLines, 10, PAGE.h - 46 - (titleLines.length - 1) * doc.getFontSize() * 0.43);
+  if (ownSubtitle) {
+    // Only a subtitle the user wrote (the default one stays off the box front), up to two lines.
+    doc.setFont(FONT, 'normal');
+    doc.text(fitLines(doc, ownSubtitle, 66, 9, 2), 10, PAGE.h - 40.5);
+  }
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(30);
+  const pieces = String(model.totalPieces);
+  doc.text(pieces, 9.4, PAGE.h - 26);
+  const pw = doc.getTextWidth(pieces);
+  doc.setFontSize(15);
+  doc.text(t.pdfPcs, 9.4 + pw + 1.5, PAGE.h - 26);
+  draw(doc, BOX_DARK);
+  doc.setLineWidth(0.35);
+  doc.line(10, PAGE.h - 22.5, 57, PAGE.h - 22.5);
+  drawDanishFlag(doc, 10, PAGE.h - 18.5, 10.5);
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(9.5);
+  doc.text(t.pdfMadeIn, 23, PAGE.h - 13.7);
+  doc.setLineJoin('miter');
 
   // ---- Page with the user's own text (optional) ----
   if (noteEnabled) {
@@ -607,6 +821,7 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   doc.rect(0, 0, PAGE.w, PAGE.h, 'F');
   fill(doc, BRAND_VIOLET);
   doc.rect(0, PAGE.h / 2 + 8, PAGE.w, 1.6, 'F');
+  drawMegoLogo(doc, PAGE.w / 2 - 16, 34, 32);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
   text(doc, '#ffffff');

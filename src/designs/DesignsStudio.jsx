@@ -117,6 +117,7 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
           title={DS.buildTitle}
           hint={DS.buildHint}
           printLabel={DS.printLabel}
+          printShort={DS.printShort}
           printHint={DS.printHint}
         />
       </aside>
