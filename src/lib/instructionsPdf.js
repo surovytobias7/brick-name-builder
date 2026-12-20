@@ -600,59 +600,59 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   );
   doc.setLineJoin('round');
   // Top left: the MEGO badge, and the collection name in big outlined letters.
-  drawMegoLogo(doc, 8, 7, 34);
+  drawMegoLogo(doc, 9, 10, 34);
   doc.setFont(FONT, 'bold');
   fitFont(doc, t.pdfCollection, 46, PAGE.w - 64);
-  outlinedText(doc, t.pdfCollection, 50, 33, '#ffffff', '#151515', 2.4);
+  outlinedText(doc, t.pdfCollection, 51, 36, '#ffffff', '#151515', 2.4);
   // Under the badge: age and set number.
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
   text(doc, BOX_DARK);
-  doc.text(t.pdfAges, 9, 53);
+  doc.text(t.pdfAges, 10, 56);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(34);
-  doc.text('6+', 8.4, 67);
+  doc.text('6+', 9.4, 70);
   draw(doc, BOX_DARK);
   doc.setLineWidth(0.35);
-  doc.line(9, 70.5, 46, 70.5);
+  doc.line(10, 73.5, 47, 73.5);
   doc.setFontSize(17);
-  doc.text(setNumber(name), 9, 78.5);
+  doc.text(setNumber(name), 10, 81.5);
   if (dedication) {
     doc.setFont(FONT, 'bold');
     doc.setFontSize(14);
     const line = doc.splitTextToSize(dedication, PAGE.w - 80)[0];
     const dw = doc.getTextWidth(line) + 14;
     fill(doc, '#ffffff');
-    doc.roundedRect(PAGE.w - 10 - dw, 41, dw, 11, 5.5, 5.5, 'F');
+    doc.roundedRect(PAGE.w - 12 - dw, 44, dw, 11, 5.5, 5.5, 'F');
     text(doc, BRAND_INK);
-    doc.text(line, PAGE.w - 10 - dw / 2, 48.6, { align: 'center' });
+    doc.text(line, PAGE.w - 12 - dw / 2, 51.6, { align: 'center' });
   }
   // Bottom left: set name, piece count, "Made in Denmark" with the flag.
   doc.setFont(FONT, 'bold');
   const title = doc.splitTextToSize(val('coverTitle'), 90)[0];
   fitFont(doc, title, 20, 62);
   text(doc, BOX_DARK);
-  doc.text(title, 9, PAGE.h - 42);
+  doc.text(title, 10, PAGE.h - 46);
   if (ownSubtitle) {
     // Only a subtitle the user wrote; the default one stays off the box front.
     doc.setFont(FONT, 'normal');
     doc.setFontSize(9);
-    doc.text(doc.splitTextToSize(ownSubtitle, 64)[0], 9, PAGE.h - 36);
+    doc.text(doc.splitTextToSize(ownSubtitle, 64)[0], 10, PAGE.h - 40);
   }
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);
   const pieces = String(model.totalPieces);
-  doc.text(pieces, 8.4, PAGE.h - 22);
+  doc.text(pieces, 9.4, PAGE.h - 26);
   const pw = doc.getTextWidth(pieces);
   doc.setFontSize(15);
-  doc.text(t.pdfPcs, 8.4 + pw + 1.5, PAGE.h - 22);
+  doc.text(t.pdfPcs, 9.4 + pw + 1.5, PAGE.h - 26);
   draw(doc, BOX_DARK);
   doc.setLineWidth(0.35);
-  doc.line(9, PAGE.h - 18.5, 56, PAGE.h - 18.5);
-  drawDanishFlag(doc, 9, PAGE.h - 14.5, 10.5);
+  doc.line(10, PAGE.h - 22.5, 57, PAGE.h - 22.5);
+  drawDanishFlag(doc, 10, PAGE.h - 18.5, 10.5);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(9.5);
-  doc.text(t.pdfMadeIn, 22, PAGE.h - 9.7);
+  doc.text(t.pdfMadeIn, 23, PAGE.h - 13.7);
   doc.setLineJoin('miter');
 
   // ---- Page with the user's own text (optional) ----
