@@ -14,10 +14,8 @@ const BRAND_INK = '#17142c';
 const BRAND_VIOLET = '#6246ea';
 const BRAND_ORANGE = '#ff8a3d';
 // Cover, styled like a toy box.
-const COVER_BAND = 34; // mm, top band height
-const BOX_BLUE = '#0b4ea2';
-const BOX_DARK = '#0a1f4d';
-const BOX_YELLOW = '#ffd200';
+const COVER_ART = { x: 62, y: 44, w: PAGE.w - 66, h: PAGE.h - 48 }; // mm, where the model goes
+const BOX_DARK = '#101820';
 const MEGO_RED = '#e3000b';
 // Print render resolution: 6 px/mm ≈ 150 dpi, sharp on A4 and much smaller files than 200 dpi.
 const PX_PER_MM = 6;
@@ -242,18 +240,24 @@ function fitFont(doc, str, max, width) {
   if (w > width) doc.setFontSize((max * width) / w);
 }
 
-/** The MEGO badge: a red rounded square with white lettering and a thin white frame. */
+/** Text with a thick outline: the stroke is drawn first so it stays outside the letters. */
+function outlinedText(doc, str, x, y, fillHex, strokeHex, width, opts = {}) {
+  draw(doc, strokeHex);
+  doc.setLineWidth(width);
+  text(doc, strokeHex);
+  doc.text(str, x, y, { ...opts, renderingMode: 'fillThenStroke' });
+  text(doc, fillHex);
+  doc.text(str, x, y, { ...opts, renderingMode: 'fill' });
+}
+
+/** The MEGO badge: a red square with white outlined lettering. */
 function drawMegoLogo(doc, x, y, size) {
   fill(doc, MEGO_RED);
-  doc.roundedRect(x, y, size, size, size * 0.1, size * 0.1, 'F');
-  draw(doc, '#ffffff');
-  doc.setLineWidth(size * 0.025);
-  const i = size * 0.08;
-  doc.roundedRect(x + i, y + i, size - 2 * i, size - 2 * i, size * 0.06, size * 0.06, 'S');
+  doc.roundedRect(x, y, size, size, size * 0.04, size * 0.04, 'F');
   doc.setFont(FONT, 'bold');
-  fitFont(doc, 'MEGO', 40, size * 0.72);
-  text(doc, '#ffffff');
-  doc.text('MEGO', x + size / 2, y + size / 2 + doc.getFontSize() * 0.12, { align: 'center' });
+  fitFont(doc, 'MEGO', 80, size * 0.86);
+  doc.setLineJoin('round');
+  outlinedText(doc, 'MEGO', x + size / 2, y + size / 2 + doc.getFontSize() * 0.13, '#ffffff', '#151515', size * 0.045, { align: 'center' });
 }
 
 /** Danish flag (37 : 28) with its top left corner at x, y. */
@@ -273,26 +277,60 @@ function setNumber(name) {
   return String(40000 + h);
 }
 
-/** Vertical gradient background for the cover render. */
-function coverCanvas(boxes, wmm, hmm) {
-  const w = Math.round(wmm * PX);
-  const h = Math.round(hmm * PX);
-  const art = renderBoxes(boxes, { width: w, height: h, pad: 40 });
+/**
+ * Full-page box-front picture: sky with clouds, a distant sea, a tabletop, a light strip
+ * on the left for the texts, and the model rendered into `area` (mm).
+ */
+function coverCanvas(boxes, area) {
+  const w = Math.round(PAGE.w * PX);
+  const h = Math.round(PAGE.h * PX);
+  const mm = (v) => v * PX;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#2f8fe6');
-  g.addColorStop(0.6, '#9fd4ff');
-  g.addColorStop(1, '#f0f8ff');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  const horizon = h * 0.56;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#2f86d6');
+  sky.addColorStop(0.7, '#86c5f0');
+  sky.addColorStop(1, '#dcf0fb');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+  // Soft clouds.
+  for (const [cx, cy, r] of [[0.3, 0.2, 26], [0.36, 0.17, 18], [0.62, 0.3, 22], [0.68, 0.27, 15], [0.9, 0.14, 24], [0.12, 0.42, 16], [0.8, 0.45, 14]]) {
+    const g = ctx.createRadialGradient(w * cx, h * cy, 0, w * cx, h * cy, mm(r));
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(w * cx, h * cy, mm(r) * 1.7, mm(r), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Sea, then the tabletop the model stands on.
+  const sea = ctx.createLinearGradient(0, horizon, 0, h * 0.64);
+  sea.addColorStop(0, '#2b7fc4');
+  sea.addColorStop(1, '#63b5e2');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, horizon, w, h * 0.08);
+  const ground = ctx.createLinearGradient(0, h * 0.64, 0, h);
+  ground.addColorStop(0, '#e4ded4');
+  ground.addColorStop(1, '#b9b1a4');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, h * 0.64, w, h * 0.36);
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
   ctx.beginPath();
-  ctx.ellipse(w / 2, h * 0.8, w * 0.38, h * 0.06, 0, 0, Math.PI * 2);
+  ctx.ellipse(mm(area.x + area.w / 2), mm(area.y + area.h * 0.8), mm(area.w * 0.4), mm(area.h * 0.08), 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.drawImage(art, 0, 0);
+  // Light strip behind the age, set number and piece count.
+  const strip = ctx.createLinearGradient(0, 0, mm(78), 0);
+  strip.addColorStop(0, 'rgba(255,255,255,0.8)');
+  strip.addColorStop(0.6, 'rgba(255,255,255,0.45)');
+  strip.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = strip;
+  ctx.fillRect(0, 0, mm(78), h);
+  const art = renderBoxes(boxes, { width: Math.round(mm(area.w)), height: Math.round(mm(area.h)), pad: 30 });
+  ctx.drawImage(art, mm(area.x), mm(area.y));
   return canvas;
 }
 
@@ -477,88 +515,65 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   newPage({ type: 'cover' });
   placeImage(
     doc,
-    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), PAGE.w, PAGE.h - COVER_BAND)),
-    { x: 0, y: COVER_BAND, w: PAGE.w, h: PAGE.h - COVER_BAND },
+    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), COVER_ART)),
+    { x: 0, y: 0, w: PAGE.w, h: PAGE.h },
   );
-  // Top band: MEGO logo, the collection name, age and set number.
-  fill(doc, BOX_BLUE);
-  doc.rect(0, 0, PAGE.w, COVER_BAND, 'F');
-  fill(doc, BOX_YELLOW);
-  doc.rect(0, COVER_BAND, PAGE.w, 1.8, 'F');
-  drawMegoLogo(doc, 8, 5, 26);
+  doc.setLineJoin('round');
+  // Top left: the MEGO badge, and the collection name in big outlined letters.
+  drawMegoLogo(doc, 8, 7, 34);
   doc.setFont(FONT, 'bold');
-  fitFont(doc, t.pdfCollection, 30, 150);
-  text(doc, BOX_DARK);
-  doc.text(t.pdfCollection, 41.9, 20); // drop shadow
-  text(doc, BOX_YELLOW);
-  draw(doc, BOX_DARK);
-  doc.setLineWidth(1.1);
-  doc.text(t.pdfCollection, 41, 19, { renderingMode: 'fillThenStroke' });
+  fitFont(doc, t.pdfCollection, 46, PAGE.w - 64);
+  outlinedText(doc, t.pdfCollection, 50, 33, '#ffffff', '#151515', 2.4);
+  // Under the badge: age and set number.
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
-  text(doc, '#ffffff');
-  doc.text(t.pdfCollectionTag, 41.5, 28);
-  fill(doc, '#ffffff');
-  doc.roundedRect(PAGE.w - 46, 7, 38, 21, 2, 2, 'F');
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(24);
   text(doc, BOX_DARK);
-  doc.text('6+', PAGE.w - 36, 21.5, { align: 'center' });
-  draw(doc, '#c5cbd6');
-  doc.setLineWidth(0.4);
-  doc.line(PAGE.w - 25, 10, PAGE.w - 25, 25);
-  doc.setFontSize(11);
-  doc.text(setNumber(name), PAGE.w - 16.5, 19.4, { align: 'center' });
-
+  doc.text(t.pdfAges, 9, 53);
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(34);
+  doc.text('6+', 8.4, 67);
+  draw(doc, BOX_DARK);
+  doc.setLineWidth(0.35);
+  doc.line(9, 70.5, 46, 70.5);
+  doc.setFontSize(17);
+  doc.text(setNumber(name), 9, 78.5);
   if (dedication) {
     doc.setFont(FONT, 'bold');
-    doc.setFontSize(15);
-    const dw = Math.min(doc.getTextWidth(dedication) + 14, PAGE.w - 28);
+    doc.setFontSize(14);
+    const line = doc.splitTextToSize(dedication, PAGE.w - 80)[0];
+    const dw = doc.getTextWidth(line) + 14;
     fill(doc, '#ffffff');
-    doc.roundedRect(10, COVER_BAND + 7, dw, 12, 6, 6, 'F');
+    doc.roundedRect(PAGE.w - 10 - dw, 41, dw, 11, 5.5, 5.5, 'F');
     text(doc, BRAND_INK);
-    doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 17, COVER_BAND + 15.2);
+    doc.text(line, PAGE.w - 10 - dw / 2, 48.6, { align: 'center' });
   }
-
-  // Bottom left: the set name on a panel, and "Made in Denmark" with the flag.
+  // Bottom left: set name, piece count, "Made in Denmark" with the flag.
   doc.setFont(FONT, 'bold');
-  const title = doc.splitTextToSize(val('coverTitle'), 170)[0];
-  fitFont(doc, title, 26, 170);
-  const titleSize = doc.getFontSize();
-  const titleW = doc.getTextWidth(title);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(9.5);
-  const subtitle = doc.splitTextToSize(val('coverSubtitle'), 170)[0];
-  const panelW = Math.max(titleW, doc.getTextWidth(subtitle)) + 14;
-  fill(doc, BOX_BLUE);
-  doc.roundedRect(8, PAGE.h - 47, panelW, 31, 3, 3, 'F');
-  fill(doc, BOX_YELLOW);
-  doc.rect(8, PAGE.h - 47 + 3, 2.2, 25, 'F');
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(titleSize);
-  text(doc, '#ffffff');
-  doc.text(title, 15, PAGE.h - 30);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(9.5);
-  text(doc, '#cfe0ff');
-  doc.text(subtitle, 15, PAGE.h - 22);
-  drawDanishFlag(doc, 9, PAGE.h - 12.5, 11);
-  doc.setFont(FONT, 'bold');
-  doc.setFontSize(10);
+  const title = doc.splitTextToSize(val('coverTitle'), 90)[0];
+  fitFont(doc, title, 16, 62);
   text(doc, BOX_DARK);
-  doc.text(t.pdfMadeIn, 23, PAGE.h - 7.6);
-
-  // Bottom right: piece count.
-  fill(doc, BOX_YELLOW);
-  doc.setLineWidth(0.8);
+  doc.text(title, 9, PAGE.h - 52);
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(8.5);
+  doc.text(doc.splitTextToSize(val('coverSubtitle'), 64).slice(0, 2), 9, PAGE.h - 46.5);
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(30);
+  const pieces = String(model.totalPieces);
+  doc.text(pieces, 8.4, PAGE.h - 28);
+  const pw = doc.getTextWidth(pieces);
+  doc.setFontSize(15);
+  doc.text(t.pdfPcs, 8.4 + pw + 1.5, PAGE.h - 28);
   draw(doc, BOX_DARK);
-  doc.roundedRect(PAGE.w - 52, PAGE.h - 30, 40, 18, 3, 3, 'FD');
+  doc.setLineWidth(0.35);
+  doc.line(9, PAGE.h - 24.5, 56, PAGE.h - 24.5);
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(8.5);
+  doc.text(t.pdfBuildingToy, 9, PAGE.h - 19.5);
+  drawDanishFlag(doc, 9, PAGE.h - 14, 10.5);
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(20);
-  text(doc, BOX_DARK);
-  doc.text(String(model.totalPieces), PAGE.w - 32, PAGE.h - 19.5, { align: 'center' });
-  doc.setFontSize(8);
-  doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
+  doc.setFontSize(9.5);
+  doc.text(t.pdfMadeIn, 22, PAGE.h - 9.2);
+  doc.setLineJoin('miter');
 
   // ---- Page with the user's own text (optional) ----
   if (noteEnabled) {
