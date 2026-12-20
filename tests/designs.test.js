@@ -23,3 +23,32 @@ test('checkDesign catches a floating brick', () => {
   const broken = { ...d, bricks: [...d.bricks, { x: 0, y: 0, z: 5, w: 2, h: 2, color: 'red' }] };
   assert.ok(checkDesign(broken).some((p) => p.startsWith('floating')));
 });
+
+test('every booklet step only adds bricks that hold on to what is built', async () => {
+  const { buildSteps } = await import('../src/lib/steps.js');
+  const { layoutName } = await import('../src/lib/layout.js');
+  const models = [
+    ...DESIGNS.map(designModel),
+    ...['s', 'm', 'l'].map((size) => layoutName('MW', { view: 'volume', size, baseplate: '48x48' })),
+    layoutName('ABCDEFGHIJKLMNOPQRSTUVWXYZ', { view: 'volume', size: 'm', baseplate: '48x48' }),
+  ];
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const model of models) {
+    for (const [i, step] of buildSteps(model).entries()) {
+      // Everything built so far must hang together, starting from the bricks on the plate.
+      const built = step.done.filter((x) => x.kind !== 'deco');
+      const reached = new Set(built.filter((p) => p.z === 0));
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const p of built) {
+          if (!reached.has(p) && [...reached].some((q) => Math.abs(q.z - p.z) === 1 && overlaps(p, q))) {
+            reached.add(p);
+            grew = true;
+          }
+        }
+      }
+      const loose = built.find((p) => !reached.has(p));
+      assert.ok(!loose, `${model.name} step ${i + 1}: brick at x${loose?.x} z${loose?.z} hangs in the air`);
+    }
+  }
+});

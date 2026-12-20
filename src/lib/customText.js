@@ -77,11 +77,11 @@ export function countCustom(c) {
 const memory = new Map();
 
 function load(key) {
-  if (memory.has(key)) return memory.get(key);
   try {
     return normalizeCustom(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch {
-    return { ...EMPTY_CUSTOM };
+    // Storage blocked (or unreadable): use what this visit typed.
+    return memory.get(key) ?? { ...EMPTY_CUSTOM };
   }
 }
 

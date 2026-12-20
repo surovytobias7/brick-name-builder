@@ -4,6 +4,7 @@
 import { jsPDF } from 'jspdf';
 import { COLOR_ORDER } from './layout.js';
 import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox } from './isoRender.js';
+import { buildSteps } from './steps.js';
 
 const PAGE = { w: 297, h: 210 }; // A4 landscape, mm
 const STEP_BG = '#d6e4f1'; // pale blue step pages
@@ -184,37 +185,6 @@ function drawBag(doc, n, x, y) {
   doc.text(String(n), x + 10, y + 20.5, { align: 'center' });
 }
 
-/**
- * All steps: per baseplate, one per letter (flat) or per brick layer (3D). Decorations
- * (ready-made designs) are added in one last step, once every brick is in place.
- */
-function buildSteps(model) {
-  const steps = [];
-  model.plates.forEach((plate, pi) => {
-    if (model.view === 'volume') {
-      const bricks = plate.pieces.filter((p) => p.kind !== 'deco');
-      const decos = plate.pieces.filter((p) => p.kind === 'deco');
-      // A brick with nothing under it is held by the layer above: show it in that step.
-      const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-      const stepOf = new Map(
-        bricks.map((p) => [p, p.z === 0 || bricks.some((q) => q.z === p.z - 1 && overlaps(p, q)) ? p.z : p.z + 1]),
-      );
-      const top = Math.max(-1, ...stepOf.values());
-      for (let layer = 0; layer <= top; layer++) {
-        const current = bricks.filter((p) => stepOf.get(p) === layer);
-        if (current.length) steps.push({ plate: pi, current, done: bricks.filter((p) => stepOf.get(p) <= layer) });
-      }
-      if (decos.length) steps.push({ plate: pi, current: decos, done: plate.pieces });
-    } else {
-      const letters = [...new Set(plate.pieces.map((p) => p.letter))].sort((a, b) => a - b);
-      for (const li of letters) {
-        steps.push({ plate: pi, current: plate.pieces.filter((p) => p.letter === li), done: plate.pieces.filter((p) => p.letter <= li) });
-      }
-    }
-  });
-  return steps;
-}
-
 function plateScene(model, pi, pieces) {
   return [...baseplateBoxes(model.plates[pi]), ...piecesToBoxes(pieces, model.bp.h)];
 }
@@ -354,17 +324,10 @@ const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
  *   finalCaption, partsTitle, backText. Empty strings use the defaults.
  * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
-// Builds share module state (PX, FONT, the icon cache), so they run one at a time.
-let queue = Promise.resolve();
-export function buildInstructionsPdf(...args) {
-  const run = queue.then(() => buildPdf(...args));
-  queue = run.catch(() => {});
-  return run;
-}
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
-async function buildPdf(model, t, custom = {}, { preview = false, twoUp = false } = {}) {
-  PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
-  const str = (v) => (typeof v === 'string' ? v.trim() : '');
+/** Booklet texts: the user's own where given, otherwise the defaults. */
+function bookletTexts(model, t, custom) {
   const name = model.name.trim();
   const defaults = {
     coverTitle: name,
@@ -378,11 +341,37 @@ async function buildPdf(model, t, custom = {}, { preview = false, twoUp = false 
     backText: t.pdfFooter,
   };
   const val = (k) => str(custom[k]) || defaults[k] || '';
-  const dedication = str(custom.dedication);
   const note = str(custom.note);
-  const noteEnabled = Boolean(custom.noteEnabled || note);
   const tips = Array.isArray(custom.tips) ? custom.tips.map(str).filter(Boolean) : model.pdfTips ?? t.pdfTips;
   const stepNotes = custom.stepNotes ?? {};
+  const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
+  return {
+    name,
+    val,
+    dedication: str(custom.dedication),
+    note,
+    noteEnabled: Boolean(custom.noteEnabled || note),
+    tips,
+    stepNotes,
+    // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
+    unicode: t.pdfFont === 'dejavu' || unicodeNeeded(allText),
+  };
+}
+
+// Builds share module state (PX, FONT, the icon cache), so they run one at a time.
+let queue = Promise.resolve();
+export async function buildInstructionsPdf(model, t, custom = {}, options = {}) {
+  const texts = bookletTexts(model, t, custom);
+  // Fetch the font before queueing: a slow download must not hold up other builds.
+  if (texts.unicode) await loadFontData();
+  const run = queue.then(() => buildPdf(model, t, texts, options));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}) {
+  PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
+  const { name, val, dedication, note, noteEnabled, tips, stepNotes } = texts;
 
   iconCache.clear();
   // compress: deflate the page content streams (text, vector shapes) — lossless.
@@ -399,9 +388,7 @@ async function buildPdf(model, t, custom = {}, { preview = false, twoUp = false 
     doc.setFontSize = (size) => setSize(size / Math.SQRT2);
     doc.getFontSize = () => getSize() * Math.SQRT2;
   }
-  const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
-  // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
-  FONT = t.pdfFont === 'dejavu' || unicodeNeeded(allText) ? await embedUnicodeFont(doc) : 'helvetica';
+  FONT = texts.unicode ? await embedUnicodeFont(doc) : 'helvetica';
 
   const steps = buildSteps(model);
   const multiPlate = model.plates.length > 1;
