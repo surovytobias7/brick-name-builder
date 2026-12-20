@@ -9,7 +9,7 @@ const BookletEditor = lazy(() => import('./BookletEditor.jsx'));
  * "Build it" card: open the booklet editor (preview + custom texts) or download the PDF.
  * `storageKey` keeps the texts of a ready-made design apart from the generator's.
  */
-export default function BuildBox({ model, storageKey, title, hint, printLabel, printHint }) {
+export default function BuildBox({ model, storageKey, title, hint, printLabel, printShort, printHint }) {
   const { t } = useI18n();
   const [status, setStatus] = useState('idle');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -28,10 +28,9 @@ export default function BuildBox({ model, storageKey, title, hint, printLabel, p
     }
     setStatus('busy');
     try {
-      const { buildInstructionsPdf } = await import('../lib/instructionsPdf.js');
+      const { buildInstructionsPdf, pdfFileName } = await import('../lib/instructionsPdf.js');
       const doc = await buildInstructionsPdf(model, t, customApi.custom, { twoUp });
-      const fileName = model.fileName ?? t.fileName(model.name.trim());
-      doc.save(twoUp ? fileName.replace(/\.pdf$/, '-tlac-a5.pdf') : fileName);
+      doc.save(pdfFileName(model, t, twoUp));
       setStatus('idle');
     } catch (err) {
       console.error(err);
@@ -81,7 +80,12 @@ export default function BuildBox({ model, storageKey, title, hint, printLabel, p
 
       {editorOpen && ready && (
         <Suspense fallback={null}>
-          <BookletEditor model={model} customApi={customApi} onClose={() => setEditorOpen(false)} />
+          <BookletEditor
+            model={model}
+            customApi={customApi}
+            printLabel={printLabel && (printShort ?? printLabel)}
+            onClose={() => setEditorOpen(false)}
+          />
         </Suspense>
       )}
     </div>

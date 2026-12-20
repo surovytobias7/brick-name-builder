@@ -55,6 +55,7 @@ export const DS = {
     'Ozdoby pridaj až nakoniec, na výstupky z posledného kroku.',
   ],
   fileName: (id) => `${id}-navrh-z-kociek.pdf`,
+  printShort: 'Na tlač (A5) 🖨️',
   printLabel: 'Stiahnuť na tlač: 2 strany A5 na A4 🖨️',
   printHint: 'Na každom papieri A4 sú dve strany návodu pod sebou. Tlač na skutočnú veľkosť (100 %) a rozstrihni po prerušovanej čiare.',
 };

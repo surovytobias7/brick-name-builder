@@ -13,6 +13,12 @@ const INK = '#151515';
 const BRAND_INK = '#17142c';
 const BRAND_VIOLET = '#6246ea';
 const BRAND_ORANGE = '#ff8a3d';
+// Cover, styled like a toy box.
+const COVER_BAND = 34; // mm, top band height
+const BOX_BLUE = '#0b4ea2';
+const BOX_DARK = '#0a1f4d';
+const BOX_YELLOW = '#ffd200';
+const MEGO_RED = '#e3000b';
 // Print render resolution: 6 px/mm ≈ 150 dpi, sharp on A4 and much smaller files than 200 dpi.
 const PX_PER_MM = 6;
 /** JPEG quality for the step renders (flat colours + outlines compress well). */
@@ -229,6 +235,44 @@ function renderInto(doc, key, boxes, box, background, frame = null) {
   placeImage(doc, img, box);
 }
 
+/** Largest font size up to `max` at which `str` fits in `width` mm. */
+function fitFont(doc, str, max, width) {
+  doc.setFontSize(max);
+  const w = doc.getTextWidth(str);
+  if (w > width) doc.setFontSize((max * width) / w);
+}
+
+/** The MEGO badge: a red rounded square with white lettering and a thin white frame. */
+function drawMegoLogo(doc, x, y, size) {
+  fill(doc, MEGO_RED);
+  doc.roundedRect(x, y, size, size, size * 0.1, size * 0.1, 'F');
+  draw(doc, '#ffffff');
+  doc.setLineWidth(size * 0.025);
+  const i = size * 0.08;
+  doc.roundedRect(x + i, y + i, size - 2 * i, size - 2 * i, size * 0.06, size * 0.06, 'S');
+  doc.setFont(FONT, 'bold');
+  fitFont(doc, 'MEGO', 40, size * 0.72);
+  text(doc, '#ffffff');
+  doc.text('MEGO', x + size / 2, y + size / 2 + doc.getFontSize() * 0.12, { align: 'center' });
+}
+
+/** Danish flag (37 : 28) with its top left corner at x, y. */
+function drawDanishFlag(doc, x, y, w) {
+  const h = (w * 28) / 37;
+  fill(doc, '#c8102e');
+  doc.rect(x, y, w, h, 'F');
+  fill(doc, '#ffffff');
+  doc.rect(x + (w * 12) / 37, y, (w * 4) / 37, h, 'F');
+  doc.rect(x, y + (h * 12) / 28, w, (h * 4) / 28, 'F');
+}
+
+/** A made-up five-digit set number, always the same for the same name. */
+function setNumber(name) {
+  let h = 7;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 50000;
+  return String(40000 + h);
+}
+
 /** Vertical gradient background for the cover render. */
 function coverCanvas(boxes, wmm, hmm) {
   const w = Math.round(wmm * PX);
@@ -239,9 +283,9 @@ function coverCanvas(boxes, wmm, hmm) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#4b33c9');
-  g.addColorStop(0.6, '#a596ff');
-  g.addColorStop(1, '#f1eeff');
+  g.addColorStop(0, '#2f8fe6');
+  g.addColorStop(0.6, '#9fd4ff');
+  g.addColorStop(1, '#f0f8ff');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -324,6 +368,12 @@ const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
  *   finalCaption, partsTitle, backText. Empty strings use the defaults.
  * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
+/** Download name; the A5 print layout gets its own suffix. */
+export function pdfFileName(model, t, twoUp = false) {
+  const name = model.fileName ?? t.fileName(model.name.trim());
+  return twoUp ? name.replace(/\.pdf$/, '-tlac-a5.pdf') : name;
+}
+
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /** Booklet texts: the user's own where given, otherwise the defaults. */
@@ -423,44 +473,89 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     pageMeta.push(meta);
   };
 
-  // ---- Cover: full-bleed render with the title and piece count ----
+  // ---- Cover: styled like a toy box front ----
   newPage({ type: 'cover' });
   placeImage(
     doc,
-    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), PAGE.w, PAGE.h - 30)),
-    { x: 0, y: 30, w: PAGE.w, h: PAGE.h - 30 },
+    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), PAGE.w, PAGE.h - COVER_BAND)),
+    { x: 0, y: COVER_BAND, w: PAGE.w, h: PAGE.h - COVER_BAND },
   );
-  fill(doc, BRAND_INK);
-  doc.rect(0, 0, PAGE.w, 30, 'F');
-  fill(doc, BRAND_VIOLET);
-  doc.rect(0, 30, PAGE.w, 1.6, 'F');
+  // Top band: MEGO logo, the collection name, age and set number.
+  fill(doc, BOX_BLUE);
+  doc.rect(0, 0, PAGE.w, COVER_BAND, 'F');
+  fill(doc, BOX_YELLOW);
+  doc.rect(0, COVER_BAND, PAGE.w, 1.8, 'F');
+  drawMegoLogo(doc, 8, 5, 26);
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(30);
-  text(doc, '#ffffff');
-  doc.text(doc.splitTextToSize(val('coverTitle'), 170)[0], 14, 20);
-  doc.setFontSize(12);
-  text(doc, BRAND_ORANGE);
-  doc.text(t.brand.toUpperCase(), PAGE.w - 14, 13, { align: 'right' });
+  fitFont(doc, t.pdfCollection, 30, 150);
+  text(doc, BOX_DARK);
+  doc.text(t.pdfCollection, 41.9, 20); // drop shadow
+  text(doc, BOX_YELLOW);
+  draw(doc, BOX_DARK);
+  doc.setLineWidth(1.1);
+  doc.text(t.pdfCollection, 41, 19, { renderingMode: 'fillThenStroke' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(10);
-  text(doc, '#d9d4ff');
-  doc.text(doc.splitTextToSize(val('coverSubtitle'), 100)[0], PAGE.w - 14, 21, { align: 'right' });
+  text(doc, '#ffffff');
+  doc.text(t.pdfCollectionTag, 41.5, 28);
+  fill(doc, '#ffffff');
+  doc.roundedRect(PAGE.w - 46, 7, 38, 21, 2, 2, 'F');
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(24);
+  text(doc, BOX_DARK);
+  doc.text('6+', PAGE.w - 36, 21.5, { align: 'center' });
+  draw(doc, '#c5cbd6');
+  doc.setLineWidth(0.4);
+  doc.line(PAGE.w - 25, 10, PAGE.w - 25, 25);
+  doc.setFontSize(11);
+  doc.text(setNumber(name), PAGE.w - 16.5, 19.4, { align: 'center' });
+
   if (dedication) {
     doc.setFont(FONT, 'bold');
     doc.setFontSize(15);
     const dw = Math.min(doc.getTextWidth(dedication) + 14, PAGE.w - 28);
     fill(doc, '#ffffff');
-    doc.roundedRect(14, 38, dw, 12, 6, 6, 'F');
+    doc.roundedRect(10, COVER_BAND + 7, dw, 12, 6, 6, 'F');
     text(doc, BRAND_INK);
-    doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 21, 46.2);
+    doc.text(doc.splitTextToSize(dedication, PAGE.w - 42)[0], 17, COVER_BAND + 15.2);
   }
-  fill(doc, '#ffffff');
+
+  // Bottom left: the set name on a panel, and "Made in Denmark" with the flag.
+  doc.setFont(FONT, 'bold');
+  const title = doc.splitTextToSize(val('coverTitle'), 170)[0];
+  fitFont(doc, title, 26, 170);
+  const titleSize = doc.getFontSize();
+  const titleW = doc.getTextWidth(title);
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(9.5);
+  const subtitle = doc.splitTextToSize(val('coverSubtitle'), 170)[0];
+  const panelW = Math.max(titleW, doc.getTextWidth(subtitle)) + 14;
+  fill(doc, BOX_BLUE);
+  doc.roundedRect(8, PAGE.h - 47, panelW, 31, 3, 3, 'F');
+  fill(doc, BOX_YELLOW);
+  doc.rect(8, PAGE.h - 47 + 3, 2.2, 25, 'F');
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(titleSize);
+  text(doc, '#ffffff');
+  doc.text(title, 15, PAGE.h - 30);
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(9.5);
+  text(doc, '#cfe0ff');
+  doc.text(subtitle, 15, PAGE.h - 22);
+  drawDanishFlag(doc, 9, PAGE.h - 12.5, 11);
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(10);
+  text(doc, BOX_DARK);
+  doc.text(t.pdfMadeIn, 23, PAGE.h - 7.6);
+
+  // Bottom right: piece count.
+  fill(doc, BOX_YELLOW);
   doc.setLineWidth(0.8);
-  draw(doc, BRAND_VIOLET);
+  draw(doc, BOX_DARK);
   doc.roundedRect(PAGE.w - 52, PAGE.h - 30, 40, 18, 3, 3, 'FD');
   doc.setFont(FONT, 'bold');
   doc.setFontSize(20);
-  text(doc, BRAND_INK);
+  text(doc, BOX_DARK);
   doc.text(String(model.totalPieces), PAGE.w - 32, PAGE.h - 19.5, { align: 'center' });
   doc.setFontSize(8);
   doc.text(t.pdfTotalPiecesLabel.toUpperCase(), PAGE.w - 32, PAGE.h - 14.5, { align: 'center' });
@@ -607,6 +702,7 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   doc.rect(0, 0, PAGE.w, PAGE.h, 'F');
   fill(doc, BRAND_VIOLET);
   doc.rect(0, PAGE.h / 2 + 8, PAGE.w, 1.6, 'F');
+  drawMegoLogo(doc, PAGE.w / 2 - 16, 34, 32);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
   text(doc, '#ffffff');
