@@ -289,39 +289,37 @@ function coverCanvas(boxes, area) {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  const horizon = h * 0.56;
+  const size = { width: Math.round(mm(area.w)), height: Math.round(mm(area.h)), pad: 30 };
+  const art = renderBoxes(boxes, size);
+  // The baseplates alone, framed like the full model: they set the horizon and the shadow.
+  const plates = renderBoxes(
+    boxes.filter((b) => b.base || b.color === 'baseplate'),
+    { ...size, frame: boxes },
+  );
+  const plateTop = mm(area.y) + topmostPixel(plates);
+  // The horizon sits a little behind the plates, so the model stands on the table.
+  const horizon = Math.min(h * 0.6, Math.max(h * 0.3, plateTop - mm(5)));
+  const seaH = mm(13);
+
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, '#2f86d6');
-  sky.addColorStop(0.7, '#86c5f0');
-  sky.addColorStop(1, '#dcf0fb');
+  sky.addColorStop(0.75, '#8ccaf2');
+  sky.addColorStop(1, '#d6eefb');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, horizon);
-  // Soft clouds.
-  for (const [cx, cy, r] of [[0.3, 0.2, 26], [0.36, 0.17, 18], [0.62, 0.3, 22], [0.68, 0.27, 15], [0.9, 0.14, 24], [0.12, 0.42, 16], [0.8, 0.45, 14]]) {
-    const g = ctx.createRadialGradient(w * cx, h * cy, 0, w * cx, h * cy, mm(r));
-    g.addColorStop(0, 'rgba(255,255,255,0.9)');
-    g.addColorStop(0.55, 'rgba(255,255,255,0.55)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(w * cx, h * cy, mm(r) * 1.7, mm(r), 0, 0, Math.PI * 2);
-    ctx.fill();
+  for (const [x, y, sz] of [[212, 50, 11], [128, 46, 8], [272, 24, 9]]) {
+    if (mm(y + sz * 0.3) < horizon - seaH * 0.2) drawCloud(ctx, mm(x), mm(y), mm(sz));
   }
-  // Sea, then the tabletop the model stands on.
-  const sea = ctx.createLinearGradient(0, horizon, 0, h * 0.64);
-  sea.addColorStop(0, '#2b7fc4');
-  sea.addColorStop(1, '#63b5e2');
+  const sea = ctx.createLinearGradient(0, horizon - seaH, 0, horizon);
+  sea.addColorStop(0, '#2577bd');
+  sea.addColorStop(1, '#5aaedc');
   ctx.fillStyle = sea;
-  ctx.fillRect(0, horizon, w, h * 0.08);
-  const ground = ctx.createLinearGradient(0, h * 0.64, 0, h);
-  ground.addColorStop(0, '#e4ded4');
-  ground.addColorStop(1, '#b9b1a4');
+  ctx.fillRect(0, horizon - seaH, w, seaH);
+  const ground = ctx.createLinearGradient(0, horizon, 0, h);
+  ground.addColorStop(0, '#e9e3d9');
+  ground.addColorStop(1, '#bdb4a6');
   ctx.fillStyle = ground;
-  ctx.fillRect(0, h * 0.64, w, h * 0.36);
-  ctx.fillStyle = 'rgba(0,0,0,0.14)';
-  ctx.beginPath();
-  ctx.ellipse(mm(area.x + area.w / 2), mm(area.y + area.h * 0.8), mm(area.w * 0.4), mm(area.h * 0.08), 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(0, horizon, w, h - horizon);
   // Light strip behind the age, set number and piece count.
   const strip = ctx.createLinearGradient(0, 0, mm(78), 0);
   strip.addColorStop(0, 'rgba(255,255,255,0.8)');
@@ -329,10 +327,49 @@ function coverCanvas(boxes, area) {
   strip.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = strip;
   ctx.fillRect(0, 0, mm(78), h);
-  const art = renderBoxes(boxes, { width: Math.round(mm(area.w)), height: Math.round(mm(area.h)), pad: 30 });
+  // Contact shadow under the plates, then the model on top.
+  ctx.save();
+  ctx.shadowColor = 'rgba(40, 30, 20, 0.45)';
+  ctx.shadowBlur = mm(3);
+  ctx.shadowOffsetX = mm(1.2);
+  ctx.shadowOffsetY = mm(2);
+  ctx.drawImage(plates, mm(area.x), mm(area.y));
+  ctx.restore();
   ctx.drawImage(art, mm(area.x), mm(area.y));
   return canvas;
 }
+
+/** First row (from the top) with a visible pixel. */
+function topmostPixel(canvas) {
+  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 40) return y;
+  }
+  return height;
+}
+
+/** A cartoon cloud: overlapping puffs with a flat, slightly shaded bottom. */
+function drawCloud(ctx, cx, cy, s) {
+  const base = cy + s * 0.3;
+  const puffs = [[-1.25, 0, 0.5], [-0.55, -0.3, 0.68], [0.3, -0.45, 0.82], [1.1, -0.05, 0.58], [0.2, 0.05, 0.6]];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cx - s * 3, cy - s * 3, s * 6, base - (cy - s * 3));
+  ctx.clip();
+  ctx.beginPath();
+  for (const [dx, dy, r] of puffs) {
+    ctx.moveTo(cx + dx * s + r * s, cy + dy * s);
+    ctx.arc(cx + dx * s, cy + dy * s, r * s, 0, Math.PI * 2);
+  }
+  const g = ctx.createLinearGradient(0, cy - s * 1.3, 0, base);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.6, '#f7fbff');
+  g.addColorStop(1, '#cfe2f3');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+}
+
 
 /** Page with the user's own text: a note card on the step-page background. */
 function drawNotePage(doc, title, note, dedication) {
