@@ -96,8 +96,8 @@ function countItems(pieces) {
   const map = new Map();
   for (const p of pieces) {
     const dims = `${Math.min(p.w, p.h)}x${Math.max(p.w, p.h)}`;
-    const key = `${p.kind}:${dims}:${p.color}`;
-    const item = map.get(key) ?? { kind: p.kind, dims, color: p.color, count: 0 };
+    const key = `${p.kind}:${p.shape ?? ''}:${dims}:${p.color}`;
+    const item = map.get(key) ?? { kind: p.kind, shape: p.shape, dims, color: p.color, count: 0 };
     item.count += 1;
     map.set(key, item);
   }
@@ -109,10 +109,12 @@ function countItems(pieces) {
 const iconCache = new Map();
 /** Transparent PNG icon of one loose part, drawn at a common scale so sizes compare. */
 function partIcon(item, maxWmm = 60) {
-  const key = `${item.kind}:${item.dims}:${item.color}`;
+  const key = `${item.kind}:${item.shape ?? ''}:${item.round ? 'round' : ''}:${item.dims}:${item.color}`;
   if (!iconCache.has(key)) {
     const box = pieceBox(item);
-    const mmPerStud = Math.min(ICON_MM_PER_STUD, maxWmm / (box.w + box.dep * 0.7));
+    // Decorations are tiny next to bricks: draw them twice as large so their shape reads.
+    const perStud = item.kind === 'deco' ? ICON_MM_PER_STUD * 2 : ICON_MM_PER_STUD;
+    const mmPerStud = Math.min(perStud, maxWmm / (box.w + box.dep * 0.7));
     const canvas = renderBoxes([box], { scale: mmPerStud * PX, pad: 6 });
     iconCache.set(key, { canvas, wmm: canvas.width / PX, hmm: canvas.height / PX });
   }
@@ -182,15 +184,21 @@ function drawBag(doc, n, x, y) {
   doc.text(String(n), x + 10, y + 20.5, { align: 'center' });
 }
 
-/** All steps: per baseplate, one per letter (flat) or per brick layer (3D). */
+/**
+ * All steps: per baseplate, one per letter (flat) or per brick layer (3D). Decorations
+ * (ready-made designs) are added in one last step, once every brick is in place.
+ */
 function buildSteps(model) {
   const steps = [];
   model.plates.forEach((plate, pi) => {
     if (model.view === 'volume') {
-      const top = Math.max(-1, ...plate.pieces.map((p) => p.z));
+      const bricks = plate.pieces.filter((p) => p.kind !== 'deco');
+      const decos = plate.pieces.filter((p) => p.kind === 'deco');
+      const top = Math.max(-1, ...bricks.map((p) => p.z));
       for (let layer = 0; layer <= top; layer++) {
-        steps.push({ plate: pi, current: plate.pieces.filter((p) => p.z === layer), done: plate.pieces.filter((p) => p.z <= layer) });
+        steps.push({ plate: pi, current: bricks.filter((p) => p.z === layer), done: bricks.filter((p) => p.z <= layer) });
       }
+      if (decos.length) steps.push({ plate: pi, current: decos, done: plate.pieces });
     } else {
       const letters = [...new Set(plate.pieces.map((p) => p.letter))].sort((a, b) => a - b);
       for (const li of letters) {
@@ -333,12 +341,14 @@ const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
 /**
  * Build the instruction booklet.
  * @param options.preview lower-resolution images for the on-screen editor preview
+ * @param options.twoUp print layout: every page shrunk to A5, two per A4 portrait sheet
+ *   (top and bottom, in page order) with a dashed cutting line between them
  * @param custom optional user texts: coverTitle, coverSubtitle, dedication, noteEnabled,
  *   noteTitle, note, tipsTitle, tips (array), stepNotes ({ [stepNo]: text }),
  *   finalCaption, partsTitle, backText. Empty strings use the defaults.
  * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
-export async function buildInstructionsPdf(model, t, custom = {}, { preview = false } = {}) {
+export async function buildInstructionsPdf(model, t, custom = {}, { preview = false, twoUp = false } = {}) {
   PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const name = model.name.trim();
@@ -348,6 +358,8 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
     noteTitle: t.pdfNoteTitle,
     tipsTitle: t.pdfTipsTitle,
     finalCaption: name,
+    // Ready-made designs bring their own subtitle and tips.
+    ...model.pdfDefaults,
     partsTitle: t.pdfPartsTitle,
     backText: t.pdfFooter,
   };
@@ -355,23 +367,49 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
   const dedication = str(custom.dedication);
   const note = str(custom.note);
   const noteEnabled = Boolean(custom.noteEnabled || note);
-  const tips = Array.isArray(custom.tips) ? custom.tips.map(str).filter(Boolean) : t.pdfTips;
+  const tips = Array.isArray(custom.tips) ? custom.tips.map(str).filter(Boolean) : model.pdfTips ?? t.pdfTips;
   const stepNotes = custom.stepNotes ?? {};
 
   iconCache.clear();
   // compress: deflate the page content streams (text, vector shapes) — lossless.
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
+  // Two-up: one layout millimetre is 1/√2 mm on paper, so an A4 landscape page becomes
+  // exactly A5 and two of them (297 × 420 layout units) fill an A4 portrait sheet.
+  const doc = twoUp
+    ? new jsPDF({ unit: 72 / 25.4 / Math.SQRT2, format: [PAGE.w, PAGE.h * 2], orientation: 'portrait', compress: true })
+    : new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
   const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
   // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
   FONT = t.pdfFont === 'dejavu' || unicodeNeeded(allText) ? await embedUnicodeFont(doc) : 'helvetica';
 
   const steps = buildSteps(model);
   const multiPlate = model.plates.length > 1;
-  const designKey = `${PX}|${model.view}|${model.size}|${model.baseplate}|${name}`;
+  // The colours are part of the key: recolouring the same name must not reuse old renders.
+  const colorKey = model.plates.flatMap((p) => p.pieces.map((x) => x.color)).join(',');
+  const designKey = `${PX}|${model.view}|${model.size}|${model.baseplate}|${name}|${colorKey}`;
   const pageMeta = [];
   let page = 0;
+  /** Dashed line across the middle of a two-up sheet, where it is cut into two A5 pages. */
+  const cutLine = () => {
+    draw(doc, '#9aa3ad');
+    doc.setLineWidth(0.4);
+    doc.setLineDashPattern([3, 3], 0);
+    doc.line(0, PAGE.h, PAGE.w, PAGE.h);
+    doc.setLineDashPattern([], 0);
+  };
   const newPage = (meta) => {
-    if (page > 0) doc.addPage();
+    if (twoUp) {
+      // Each page is drawn in its own graphics state; the bottom one is moved down half a sheet.
+      if (page > 0) doc.internal.write('Q');
+      if (page % 2 === 0) {
+        if (page > 0) {
+          cutLine();
+          doc.addPage();
+        }
+        doc.internal.write('q');
+      } else {
+        doc.internal.write('q', `1 0 0 1 0 ${(-PAGE.h * doc.internal.scaleFactor).toFixed(3)} cm`);
+      }
+    } else if (page > 0) doc.addPage();
     page += 1;
     pageMeta.push(meta);
   };
@@ -463,8 +501,12 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
     doc.setFontSize(10);
     text(doc, '#4a5a6a');
     doc.text(k, 173, 52 + i * 11);
+    // Shrink a long value (e.g. the size in cm next to "Hotové rozmery") so it never runs into its label.
     doc.setFont(FONT, 'bold');
-    doc.setFontSize(12);
+    const room = 275 - 173 - doc.getTextWidth(k) - 4;
+    let size = 12;
+    doc.setFontSize(size);
+    while (size > 8 && doc.getTextWidth(v) > room) doc.setFontSize((size -= 0.5));
     text(doc, INK);
     doc.text(v, 275, 52 + i * 11, { align: 'right' });
   });
@@ -559,12 +601,18 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
   doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
   text(doc, '#ffffff');
-  doc.text(doc.splitTextToSize(val('backText'), 250).slice(0, 2), PAGE.w / 2, PAGE.h / 2 - (val('backText').length > 60 ? 4 : 0), { align: 'center' });
+  // Two lines are moved up by one line so they stay above the violet stripe.
+  const backLines = doc.splitTextToSize(val('backText'), 250).slice(0, 2);
+  doc.text(backLines, PAGE.w / 2, PAGE.h / 2 - (backLines.length - 1) * 7.5, { align: 'center' });
   doc.setFont(FONT, 'normal');
   doc.setFontSize(8);
   text(doc, '#b7b0ec');
   doc.text(doc.splitTextToSize(t.pdfDisclaimer, 200), PAGE.w / 2, PAGE.h - 20, { align: 'center' });
 
+  if (twoUp) {
+    doc.internal.write('Q');
+    cutLine();
+  }
   doc.pageMeta = pageMeta;
   return doc;
 }

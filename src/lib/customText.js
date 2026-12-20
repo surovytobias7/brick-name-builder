@@ -1,7 +1,8 @@
 // User texts for the instruction booklet, remembered in localStorage.
 import { useEffect, useState } from 'react';
 
-const KEY = 'brick-name-builder-custom-text';
+export const CUSTOM_TEXT_KEY = 'brick-name-builder-custom-text';
+const KEY = CUSTOM_TEXT_KEY;
 
 export const LIMITS = {
   coverTitle: 40,
@@ -71,24 +72,28 @@ export function countCustom(c) {
   return n;
 }
 
-function load() {
+function load(key) {
   try {
-    return normalizeCustom(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    return normalizeCustom(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch {
     return { ...EMPTY_CUSTOM };
   }
 }
 
-export function useCustomText() {
-  const [custom, setCustom] = useState(load);
+/**
+ * Booklet texts kept under `storageKey` (the generator's by default; each ready-made
+ * design has its own). Mount a new component for a new key.
+ */
+export function useCustomText(storageKey = KEY) {
+  const [custom, setCustom] = useState(() => load(storageKey));
   useEffect(() => {
     try {
-      if (countCustom(custom)) localStorage.setItem(KEY, JSON.stringify(custom));
-      else localStorage.removeItem(KEY);
+      if (countCustom(custom)) localStorage.setItem(storageKey, JSON.stringify(custom));
+      else localStorage.removeItem(storageKey);
     } catch {
       /* storage unavailable: keep it for this visit only */
     }
-  }, [custom]);
+  }, [custom, storageKey]);
 
   const api = {
     custom,

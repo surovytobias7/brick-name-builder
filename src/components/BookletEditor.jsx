@@ -110,6 +110,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
       finalCaption: model.name.trim(),
       partsTitle: t.pdfPartsTitle,
       backText: t.pdfFooter,
+      ...model.pdfDefaults,
     }),
     [model, t],
   );
@@ -200,7 +201,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
     setDownloading(true);
     try {
       const doc = await buildInstructionsPdf(model, t, custom);
-      doc.save(t.fileName(model.name.trim()));
+      doc.save(model.fileName ?? t.fileName(model.name.trim()));
     } finally {
       setDownloading(false);
     }
@@ -208,7 +209,7 @@ export default function BookletEditor({ model, customApi, onClose }) {
 
   const pageName = (meta) => (meta.type === 'step' ? t.editorPageNames.step(meta.step) : t.editorPageNames[meta.type]);
   const current = pages[index]?.meta ?? selected;
-  const tips = custom.tips ?? t.pdfTips;
+  const tips = custom.tips ?? model.pdfTips ?? t.pdfTips;
 
   const addNotePage = () => {
     setNoteEnabled(true);
