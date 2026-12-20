@@ -30,8 +30,11 @@ test('every booklet step only adds bricks that hold on to what is built', async 
   const models = [
     ...DESIGNS.map(designModel),
     ...['s', 'm', 'l'].map((size) => layoutName('MW', { view: 'volume', size, baseplate: '48x48' })),
-    layoutName('ABCDEFGHIJKLMNOPQRSTUVWXYZ', { view: 'volume', size: 'm', baseplate: '48x48' }),
+    ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].flatMap((ch) =>
+      ['s', 'm', 'l'].map((size) => layoutName(ch, { view: 'volume', size, baseplate: '48x48' })),
+    ),
   ];
+  for (const model of models) assert.ok(model.totalPieces > 0, `${model.name} has no pieces`);
   const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   for (const model of models) {
     for (const [i, step] of buildSteps(model).entries()) {

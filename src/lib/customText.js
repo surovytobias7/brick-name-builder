@@ -72,15 +72,16 @@ export function countCustom(c) {
   return n;
 }
 
-// Last texts per key for this visit, so they survive a tab switch even when
-// localStorage is blocked.
+// Last texts per key for this visit. They win over localStorage while the latest
+// edit could not be saved there (storage blocked or full).
 const memory = new Map();
+const unsaved = new Set();
 
 function load(key) {
+  if (unsaved.has(key)) return memory.get(key);
   try {
     return normalizeCustom(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch {
-    // Storage blocked (or unreadable): use what this visit typed.
     return memory.get(key) ?? { ...EMPTY_CUSTOM };
   }
 }
@@ -96,10 +97,24 @@ export function useCustomText(storageKey = KEY) {
     try {
       if (countCustom(custom)) localStorage.setItem(storageKey, JSON.stringify(custom));
       else localStorage.removeItem(storageKey);
+      unsaved.delete(storageKey);
     } catch {
-      /* storage unavailable: keep it for this visit only */
+      unsaved.add(storageKey); // keep it for this visit only
     }
   }, [custom, storageKey]);
+  // Another browser tab saved these texts: take its copy, so our next edit builds on it.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== storageKey) return;
+      try {
+        setCustom(normalizeCustom(JSON.parse(e.newValue ?? 'null')));
+      } catch {
+        /* unreadable value: keep ours */
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [storageKey]);
 
   const api = {
     custom,
