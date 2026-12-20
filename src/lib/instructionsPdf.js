@@ -240,6 +240,21 @@ function fitFont(doc, str, max, width) {
   if (w > width) doc.setFontSize((max * width) / w);
 }
 
+/**
+ * Wrap `str` to `width` mm in as few lines as allowed, shrinking the font (from `max` pt)
+ * until it fits; text is never cut. Up to `wrapBelow` pt it must fit on one line, below
+ * that on `maxLines` lines. Leaves the chosen size set and returns the lines.
+ */
+function fitLines(doc, str, width, max, maxLines = 1, wrapBelow = Infinity) {
+  let lines = [str];
+  for (let size = max; size >= 4; size -= 0.5) {
+    doc.setFontSize(size);
+    lines = doc.splitTextToSize(str, width);
+    if (lines.length <= (size >= wrapBelow ? 1 : maxLines)) return lines;
+  }
+  return lines;
+}
+
 /** Text with a thick outline: the stroke is drawn first so it stays outside the letters. */
 function outlinedText(doc, str, x, y, fillHex, strokeHex, width, opts = {}) {
   draw(doc, strokeHex);
@@ -622,8 +637,7 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   doc.text(setNumber(name), 10, 81.5);
   if (dedication) {
     doc.setFont(FONT, 'bold');
-    doc.setFontSize(14);
-    const line = doc.splitTextToSize(dedication, PAGE.w - 80)[0];
+    const line = fitLines(doc, dedication, PAGE.w - 50, 14)[0];
     const dw = doc.getTextWidth(line) + 14;
     fill(doc, '#ffffff');
     doc.roundedRect(PAGE.w - 12 - dw, 44, dw, 11, 5.5, 5.5, 'F');
@@ -631,27 +645,15 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     doc.text(line, PAGE.w - 12 - dw / 2, 51.6, { align: 'center' });
   }
   // Bottom left: set name, piece count, "Made in Denmark" with the flag.
-  // Title: one line up to 20 pt; a long one wraps to two lines at 12 pt.
+  // Title: one line down to 12 pt, then two lines (smaller only if it still does not fit).
   doc.setFont(FONT, 'bold');
-  const title = val('coverTitle');
-  fitFont(doc, title, 20, 66);
-  let titleLines = [title];
-  if (doc.getFontSize() < 12) {
-    doc.setFontSize(12);
-    titleLines = doc.splitTextToSize(title, 66).slice(0, 2);
-  }
+  const titleLines = fitLines(doc, val('coverTitle'), 66, 20, 2, 12);
   text(doc, BOX_DARK);
-  doc.text(titleLines, 10, PAGE.h - 46 - (titleLines.length - 1) * 5.2);
+  doc.text(titleLines, 10, PAGE.h - 46 - (titleLines.length - 1) * doc.getFontSize() * 0.43);
   if (ownSubtitle) {
     // Only a subtitle the user wrote (the default one stays off the box front), up to two lines.
     doc.setFont(FONT, 'normal');
-    doc.setFontSize(9);
-    let sub = doc.splitTextToSize(ownSubtitle, 66);
-    if (sub.length > 2) {
-      doc.setFontSize(7.5);
-      sub = doc.splitTextToSize(ownSubtitle, 66);
-    }
-    doc.text(sub.slice(0, 2), 10, PAGE.h - 40.5);
+    doc.text(fitLines(doc, ownSubtitle, 66, 9, 2), 10, PAGE.h - 40.5);
   }
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);
