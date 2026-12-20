@@ -488,7 +488,10 @@ function drawStepNote(doc, note) {
 /** Every text a user can change; empty values fall back to the defaults. */
 export const CUSTOM_FIELDS = ['coverTitle', 'coverSubtitle', 'dedication', 'noteTitle', 'note', 'tipsTitle', 'finalCaption', 'partsTitle', 'backText'];
 
-const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
+// Helvetica covers Latin-1, except for the few characters whose widths jsPDF's built-in
+// metrics underestimate (¼ ½ ¾ × Ð Ý Þ ð þ; text would overrun where it was measured to
+// fit). Those, and everything beyond Latin-1, use the embedded DejaVu font.
+const unicodeNeeded = (s) => /[^\u0000-\u00BB\u00BF-\u00CF\u00D1-\u00D6\u00D8-\u00DC\u00DF-\u00EF\u00F1-\u00FD\u00FF–—‘’“”…€]/.test(s);
 
 /**
  * Build the instruction booklet.
