@@ -637,8 +637,13 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   doc.text(setNumber(name), 10, 81.5);
   if (dedication) {
     doc.setFont(FONT, 'bold');
-    const line = fitLines(doc, dedication, PAGE.w - 50, 14)[0];
-    const dw = doc.getTextWidth(line) + 14;
+    // Measured without kerning, like jsPDF draws it, so the pill always holds the text.
+    const plainWidth = () => (doc.getStringUnitWidth(dedication, { doKerning: false }) * doc.internal.getFontSize()) / doc.internal.scaleFactor;
+    let size = 14;
+    doc.setFontSize(size);
+    while (size > 4 && plainWidth() > PAGE.w - 64) doc.setFontSize((size -= 0.5));
+    const line = dedication;
+    const dw = plainWidth() + 14;
     fill(doc, '#ffffff');
     doc.roundedRect(PAGE.w - 12 - dw, 44, dw, 11, 5.5, 5.5, 'F');
     text(doc, BRAND_INK);
