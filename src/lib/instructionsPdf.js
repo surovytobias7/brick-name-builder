@@ -595,7 +595,10 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   newPage({ type: 'cover' });
   placeImage(
     doc,
-    cachedImage(`${designKey}|cover`, () => coverCanvas(fullScene(model), COVER_ART)),
+    // A dedication sits under the title, so the model starts lower to keep clear of it.
+    cachedImage(`${designKey}|cover|${dedication ? 'd' : ''}`, () =>
+      coverCanvas(fullScene(model), dedication ? { ...COVER_ART, y: COVER_ART.y + 14, h: COVER_ART.h - 14 } : COVER_ART),
+    ),
     { x: 0, y: 0, w: PAGE.w, h: PAGE.h },
   );
   doc.setLineJoin('round');
@@ -628,16 +631,27 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     doc.text(line, PAGE.w - 12 - dw / 2, 51.6, { align: 'center' });
   }
   // Bottom left: set name, piece count, "Made in Denmark" with the flag.
+  // Title: one line up to 20 pt; a long one wraps to two lines at 12 pt.
   doc.setFont(FONT, 'bold');
-  const title = doc.splitTextToSize(val('coverTitle'), 90)[0];
-  fitFont(doc, title, 20, 62);
+  const title = val('coverTitle');
+  fitFont(doc, title, 20, 66);
+  let titleLines = [title];
+  if (doc.getFontSize() < 12) {
+    doc.setFontSize(12);
+    titleLines = doc.splitTextToSize(title, 66).slice(0, 2);
+  }
   text(doc, BOX_DARK);
-  doc.text(title, 10, PAGE.h - 46);
+  doc.text(titleLines, 10, PAGE.h - 46 - (titleLines.length - 1) * 5.2);
   if (ownSubtitle) {
-    // Only a subtitle the user wrote; the default one stays off the box front.
+    // Only a subtitle the user wrote (the default one stays off the box front), up to two lines.
     doc.setFont(FONT, 'normal');
     doc.setFontSize(9);
-    doc.text(doc.splitTextToSize(ownSubtitle, 64)[0], 10, PAGE.h - 40);
+    let sub = doc.splitTextToSize(ownSubtitle, 66);
+    if (sub.length > 2) {
+      doc.setFontSize(7.5);
+      sub = doc.splitTextToSize(ownSubtitle, 66);
+    }
+    doc.text(sub.slice(0, 2), 10, PAGE.h - 40.5);
   }
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);

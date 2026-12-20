@@ -228,7 +228,7 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
       fields = (
         <>
           <TextField onTyping={onTyping} id="ed-cover-title" label={t.fieldTitle} value={custom.coverTitle} placeholder={defaults.coverTitle} max={LIMITS.coverTitle} onChange={(v) => set('coverTitle', v)} />
-          <TextField onTyping={onTyping} id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={defaults.coverSubtitle} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
+          <TextField onTyping={onTyping} id="ed-cover-sub" label={t.fieldSubtitle} value={custom.coverSubtitle} placeholder={t.subtitlePlaceholder} max={LIMITS.coverSubtitle} onChange={(v) => set('coverSubtitle', v)} />
           <TextField onTyping={onTyping} id="ed-dedication" label={t.dedicationLabel} value={custom.dedication} placeholder={t.dedicationPlaceholder} max={LIMITS.dedication} onChange={(v) => set('dedication', v)} />
           {!custom.noteEnabled && (
             <button type="button" className="editor__add" onClick={addNotePage}>
