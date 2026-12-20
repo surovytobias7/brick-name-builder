@@ -299,7 +299,7 @@ function coverCanvas(boxes, area) {
   const plateTop = mm(area.y) + topmostPixel(plates);
   // The horizon sits a little behind the plates, so the model stands on the table.
   const horizon = Math.min(h * 0.6, Math.max(h * 0.3, plateTop - mm(5)));
-  const seaH = mm(13);
+  const seaH = Math.max(mm(10), Math.min(mm(26), horizon - h * 0.24));
 
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, '#2f86d6');
@@ -308,18 +308,27 @@ function coverCanvas(boxes, area) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, horizon);
   for (const [x, y, sz] of [[212, 50, 11], [128, 46, 8], [272, 24, 9]]) {
-    if (mm(y + sz * 0.3) < horizon - seaH * 0.2) drawCloud(ctx, mm(x), mm(y), mm(sz));
+    if (mm(y + sz * 0.3) < horizon - seaH - mm(2)) drawCloud(ctx, mm(x), mm(y), mm(sz));
   }
-  const sea = ctx.createLinearGradient(0, horizon - seaH, 0, horizon);
-  sea.addColorStop(0, '#2577bd');
-  sea.addColorStop(1, '#5aaedc');
-  ctx.fillStyle = sea;
-  ctx.fillRect(0, horizon - seaH, w, seaH);
+  drawSea(ctx, w, horizon - seaH, horizon, mm);
   const ground = ctx.createLinearGradient(0, horizon, 0, h);
   ground.addColorStop(0, '#e9e3d9');
   ground.addColorStop(1, '#bdb4a6');
   ctx.fillStyle = ground;
   ctx.fillRect(0, horizon, w, h - horizon);
+  // Wet sand and a line of foam where the water meets the beach.
+  const wet = ctx.createLinearGradient(0, horizon, 0, horizon + mm(5));
+  wet.addColorStop(0, 'rgba(160, 140, 110, 0.45)');
+  wet.addColorStop(1, 'rgba(160, 140, 110, 0)');
+  ctx.fillStyle = wet;
+  ctx.fillRect(0, horizon, w, mm(5));
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon - mm(0.6));
+  for (let x = 0; x <= w; x += mm(2)) ctx.lineTo(x, horizon - mm(0.6) + Math.sin(x / mm(9)) * mm(0.5));
+  for (let x = w; x >= 0; x -= mm(2)) ctx.lineTo(x, horizon + mm(0.9) + Math.sin(x / mm(7) + 1) * mm(0.6));
+  ctx.closePath();
+  ctx.fill();
   // Light strip behind the age, set number and piece count.
   const strip = ctx.createLinearGradient(0, 0, mm(78), 0);
   strip.addColorStop(0, 'rgba(255,255,255,0.8)');
@@ -337,6 +346,39 @@ function coverCanvas(boxes, area) {
   ctx.restore();
   ctx.drawImage(art, mm(area.x), mm(area.y));
   return canvas;
+}
+
+/** Sea from `top` to `bottom`: deep blue at the horizon, turquoise near the shore, wave glints. */
+function drawSea(ctx, w, top, bottom, mm) {
+  const hgt = bottom - top;
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, '#1b5f9e');
+  g.addColorStop(0.45, '#2f8fcc');
+  g.addColorStop(1, '#6fd0e0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, top, w, hgt);
+  // A pale haze on the horizon line.
+  const haze = ctx.createLinearGradient(0, top, 0, top + mm(2));
+  haze.addColorStop(0, 'rgba(220, 240, 255, 0.7)');
+  haze.addColorStop(1, 'rgba(220, 240, 255, 0)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, top, w, mm(2));
+  // Short white glints, smaller and closer together far away.
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const d = rnd(); // 0 = horizon, 1 = shore
+    const y = top + mm(1.5) + d * (hgt - mm(3));
+    const len = mm(1.5 + d * 6) * (0.6 + rnd() * 0.8);
+    const x = rnd() * w;
+    ctx.lineWidth = mm(0.25 + d * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(x - len / 2, y);
+    ctx.quadraticCurveTo(x, y - mm(0.3 + d * 0.5), x + len / 2, y);
+    ctx.stroke();
+  }
 }
 
 /** First row (from the top) with a visible pixel. */
@@ -474,6 +516,7 @@ function bookletTexts(model, t, custom) {
     name,
     val,
     dedication: str(custom.dedication),
+    ownSubtitle: str(custom.coverSubtitle),
     note,
     noteEnabled: Boolean(custom.noteEnabled || note),
     tips,
@@ -496,7 +539,7 @@ export async function buildInstructionsPdf(model, t, custom = {}, options = {}) 
 
 async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}) {
   PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
-  const { name, val, dedication, note, noteEnabled, tips, stepNotes } = texts;
+  const { name, val, dedication, ownSubtitle, note, noteEnabled, tips, stepNotes } = texts;
 
   iconCache.clear();
   // compress: deflate the page content streams (text, vector shapes) — lossless.
@@ -587,29 +630,29 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   // Bottom left: set name, piece count, "Made in Denmark" with the flag.
   doc.setFont(FONT, 'bold');
   const title = doc.splitTextToSize(val('coverTitle'), 90)[0];
-  fitFont(doc, title, 16, 62);
+  fitFont(doc, title, 20, 62);
   text(doc, BOX_DARK);
-  doc.text(title, 9, PAGE.h - 52);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(8.5);
-  doc.text(doc.splitTextToSize(val('coverSubtitle'), 64).slice(0, 2), 9, PAGE.h - 46.5);
+  doc.text(title, 9, PAGE.h - 42);
+  if (ownSubtitle) {
+    // Only a subtitle the user wrote; the default one stays off the box front.
+    doc.setFont(FONT, 'normal');
+    doc.setFontSize(9);
+    doc.text(doc.splitTextToSize(ownSubtitle, 64)[0], 9, PAGE.h - 36);
+  }
   doc.setFont(FONT, 'bold');
   doc.setFontSize(30);
   const pieces = String(model.totalPieces);
-  doc.text(pieces, 8.4, PAGE.h - 28);
+  doc.text(pieces, 8.4, PAGE.h - 22);
   const pw = doc.getTextWidth(pieces);
   doc.setFontSize(15);
-  doc.text(t.pdfPcs, 8.4 + pw + 1.5, PAGE.h - 28);
+  doc.text(t.pdfPcs, 8.4 + pw + 1.5, PAGE.h - 22);
   draw(doc, BOX_DARK);
   doc.setLineWidth(0.35);
-  doc.line(9, PAGE.h - 24.5, 56, PAGE.h - 24.5);
-  doc.setFont(FONT, 'normal');
-  doc.setFontSize(8.5);
-  doc.text(t.pdfBuildingToy, 9, PAGE.h - 19.5);
-  drawDanishFlag(doc, 9, PAGE.h - 14, 10.5);
+  doc.line(9, PAGE.h - 18.5, 56, PAGE.h - 18.5);
+  drawDanishFlag(doc, 9, PAGE.h - 14.5, 10.5);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(9.5);
-  doc.text(t.pdfMadeIn, 22, PAGE.h - 9.2);
+  doc.text(t.pdfMadeIn, 22, PAGE.h - 9.7);
   doc.setLineJoin('miter');
 
   // ---- Page with the user's own text (optional) ----
