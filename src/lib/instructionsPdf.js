@@ -28,6 +28,8 @@ const PLATE_GAP = 3; // studs between baseplates in the final model render
 
 // Core PDF fonts only cover Latin-1; Slovak (č, ľ, ť, ň…) needs an embedded TTF.
 let FONT = 'helvetica';
+// Renderer for models made of special pieces (designs/partsArt.js), loaded for those only.
+let ART = null;
 
 async function fontBase64(url) {
   const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -116,11 +118,17 @@ const iconCache = new Map();
 function partIcon(item, maxWmm = 60) {
   const key = `${item.kind}:${item.shape ?? ''}:${item.round ? 'round' : ''}:${item.dims}:${item.color}`;
   if (!iconCache.has(key)) {
-    const box = pieceBox(item);
-    // Decorations are tiny next to bricks: draw them twice as large so their shape reads.
-    const perStud = item.kind === 'deco' ? ICON_MM_PER_STUD * 2 : ICON_MM_PER_STUD;
-    const mmPerStud = Math.min(perStud, maxWmm / (box.w + box.dep * 0.7));
-    const canvas = renderBoxes([box], { scale: mmPerStud * PX, pad: 6 });
+    let canvas;
+    if (item.kind === 'part') {
+      // Special pieces are small (most are 1 or 2 studs): draw them a bit larger.
+      canvas = ART.renderPartIcon(item, ICON_MM_PER_STUD * 1.6 * PX);
+    } else {
+      const box = pieceBox(item);
+      // Decorations are tiny next to bricks: draw them twice as large so their shape reads.
+      const perStud = item.kind === 'deco' ? ICON_MM_PER_STUD * 2 : ICON_MM_PER_STUD;
+      const mmPerStud = Math.min(perStud, maxWmm / (box.w + box.dep * 0.7));
+      canvas = renderBoxes([box], { scale: mmPerStud * PX, pad: 6 });
+    }
     iconCache.set(key, { canvas, wmm: canvas.width / PX, hmm: canvas.height / PX });
   }
   return iconCache.get(key);
@@ -233,6 +241,12 @@ function renderInto(doc, key, boxes, box, background, frame = null) {
   placeImage(doc, img, box);
 }
 
+/** Same for a model of special pieces: `parts` in the picture, framed on `frame`. */
+function renderPartsInto(doc, key, parts, box, background, frame = null) {
+  const img = cachedImage(key, () => ART.renderParts(parts, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame }));
+  placeImage(doc, img, box);
+}
+
 /** Largest font size up to `max` at which `str` fits in `width` mm. */
 function fitFont(doc, str, max, width) {
   doc.setFontSize(max);
@@ -294,9 +308,10 @@ function setNumber(name) {
 
 /**
  * Full-page box-front picture: sky with clouds, a distant sea, a tabletop, a light strip
- * on the left for the texts, and the model rendered into `area` (mm).
+ * on the left for the texts, and the model rendered into `area` (mm). `renderArt` (models
+ * of special pieces) draws the model instead of `boxes`; it then stands on its feet.
  */
-function coverCanvas(boxes, area) {
+function coverCanvas(boxes, area, renderArt = null) {
   const w = Math.round(PAGE.w * PX);
   const h = Math.round(PAGE.h * PX);
   const mm = (v) => v * PX;
@@ -305,13 +320,16 @@ function coverCanvas(boxes, area) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   const size = { width: Math.round(mm(area.w)), height: Math.round(mm(area.h)), pad: 30 };
-  const art = renderBoxes(boxes, size);
+  const art = renderArt ? renderArt(size) : renderBoxes(boxes, size);
   // The baseplates alone, framed like the full model: they set the horizon and the shadow.
-  const plates = renderBoxes(
-    boxes.filter((b) => b.base || b.color === 'baseplate'),
-    { ...size, frame: boxes },
-  );
-  const plateTop = mm(area.y) + topmostPixel(plates);
+  // A model without baseplates casts its shadow from its own outline, its feet set the horizon.
+  const plates = renderArt
+    ? art
+    : renderBoxes(
+        boxes.filter((b) => b.base || b.color === 'baseplate'),
+        { ...size, frame: boxes },
+      );
+  const plateTop = renderArt ? mm(area.y) + bottommostPixel(art) - mm(14) : mm(area.y) + topmostPixel(plates);
   // The horizon sits a little behind the plates, so the model stands on the table.
   const horizon = Math.min(h * 0.6, Math.max(h * 0.3, plateTop - mm(5)));
   const seaH = Math.max(mm(10), Math.min(mm(26), horizon - h * 0.24));
@@ -394,6 +412,15 @@ function drawSea(ctx, w, top, bottom, mm) {
     ctx.quadraticCurveTo(x, y - mm(0.3 + d * 0.5), x + len / 2, y);
     ctx.stroke();
   }
+}
+
+/** Last row (from the top) with a visible pixel. */
+function bottommostPixel(canvas) {
+  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  for (let y = height - 1; y >= 0; y--) {
+    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 40) return y;
+  }
+  return 0;
 }
 
 /** First row (from the top) with a visible pixel. */
@@ -560,6 +587,7 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   const { name, val, dedication, ownSubtitle, note, noteEnabled, tips, stepNotes } = texts;
 
   iconCache.clear();
+  ART = model.kind === 'parts' ? await import('../designs/partsArt.js') : null;
   // compress: deflate the page content streams (text, vector shapes) — lossless.
   // Two-up: one layout millimetre is 1/√2 mm on paper, so an A4 landscape page becomes
   // exactly A5 and two of them (297 × 420 layout units) fill an A4 portrait sheet.
@@ -576,8 +604,9 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   }
   FONT = texts.unicode ? await embedUnicodeFont(doc) : 'helvetica';
 
-  const steps = buildSteps(model);
-  const multiPlate = model.plates.length > 1;
+  // Models of special pieces list their own steps (sub-builds, a head built sideways…).
+  const steps = model.steps ?? buildSteps(model);
+  const multiPlate = new Set(steps.map((s) => s.plate)).size > 1;
   // The colours are part of the key: recolouring the same name must not reuse old renders.
   const colorKey = model.plates.flatMap((p) => p.pieces.map((x) => x.color)).join(',');
   const designKey = `${PX}|${model.view}|${model.size}|${model.baseplate}|${name}|${colorKey}`;
@@ -614,9 +643,10 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   placeImage(
     doc,
     // A dedication sits under the title, so the model starts lower to keep clear of it.
-    cachedImage(`${designKey}|cover|${dedication ? 'd' : ''}`, () =>
-      coverCanvas(fullScene(model), dedication ? { ...COVER_ART, y: COVER_ART.y + 14, h: COVER_ART.h - 14 } : COVER_ART),
-    ),
+    cachedImage(`${designKey}|cover|${dedication ? 'd' : ''}`, () => {
+      const area = dedication ? { ...COVER_ART, y: COVER_ART.y + 14, h: COVER_ART.h - 14 } : COVER_ART;
+      return ART ? coverCanvas(null, area, (size) => ART.renderParts(model.parts, size)) : coverCanvas(fullScene(model), area);
+    }),
     { x: 0, y: 0, w: PAGE.w, h: PAGE.h },
   );
   doc.setLineJoin('round');
@@ -747,14 +777,19 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     text(doc, INK);
     doc.text(String(i + 1), 12, 27);
     const numW = doc.getTextWidth(String(i + 1));
-    const calloutBottom = drawCallout(doc, countItems(step.current), 12 + numW + 6, 10, 190);
+    // The last step of a model with sub-builds only joins them: no new pieces, no parts box.
+    const calloutBottom = step.current.length ? drawCallout(doc, countItems(step.current), 12 + numW + 6, 10, 190) : 10;
     const newPlate = multiPlate && (i === 0 || steps[i - 1].plate !== step.plate);
     if (newPlate) drawBag(doc, step.plate + 1, PAGE.w - 32, 8);
     const top = Math.max(calloutBottom, 34) + 4;
     const box = { x: 12, y: top, w: PAGE.w - 24, h: PAGE.h - top - 16 };
-    // Every step is framed on the finished baseplate, so the scale never jumps between pages.
-    const frame = plateScene(model, step.plate, model.plates[step.plate].pieces);
-    renderInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, plateScene(model, step.plate, step.done), box, STEP_BG, frame);
+    if (ART) {
+      renderPartsInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, step.done, box, STEP_BG, step.frame);
+    } else {
+      // Every step is framed on the finished baseplate, so the scale never jumps between pages.
+      const frame = plateScene(model, step.plate, model.plates[step.plate].pieces);
+      renderInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, plateScene(model, step.plate, step.done), box, STEP_BG, frame);
+    }
     if (stepNote) drawStepNote(doc, stepNote);
     pageNumber(doc, page);
   }
@@ -762,7 +797,9 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
   // ---- Finished model ----
   newPage({ type: 'final' });
   stepBackground(doc);
-  renderInto(doc, `${designKey}|final`, fullScene(model), { x: 12, y: 14, w: PAGE.w - 24, h: PAGE.h - 34 }, STEP_BG);
+  const finalBox = { x: 12, y: 14, w: PAGE.w - 24, h: PAGE.h - 34 };
+  if (ART) renderPartsInto(doc, `${designKey}|final`, model.parts, finalBox, STEP_BG);
+  else renderInto(doc, `${designKey}|final`, fullScene(model), finalBox, STEP_BG);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(26);
   text(doc, INK);

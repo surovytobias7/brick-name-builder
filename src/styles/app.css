@@ -1773,3 +1773,13 @@ textarea {
   margin: 0.5rem 0 0;
   font-size: 0.82rem;
 }
+
+/* One-sheet plans (ready-made designs): all steps on one A4, or a folding mini booklet. */
+.sheet-button {
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+.sheet-button:first-of-type {
+  margin-top: 0.2rem;
+}

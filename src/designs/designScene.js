@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ALL_COLORS, roundHasStud } from './model.js';
+import { pieceObject } from './partsMesh.js';
+import { partsBounds } from './partsModel.js';
 
 const BRICK_H = 1.2;
 const PLATE_H = 0.4;
@@ -161,7 +163,24 @@ export function createDesignScene(host) {
     return g;
   }
 
+  /** A model of special pieces (the reindeer): every piece on its own, standing on a shadow catcher. */
+  function buildParts(model) {
+    const g = new THREE.Group();
+    const { min, max } = partsBounds(model.parts);
+    const inner = new THREE.Group();
+    inner.position.set(-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2);
+    for (const p of model.parts) inner.add(pieceObject(p, mat, { shadows: true }));
+    g.add(inner);
+    const span = Math.max(max[0] - min[0], max[2] - min[2]) * 3 + 8;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    g.add(ground);
+    return { group: g, width: max[0] - min[0], depth: max[2] - min[2], height: max[1] - min[1] };
+  }
+
   function build(model) {
+    if (model.kind === 'parts') return buildParts(model);
     const g = new THREE.Group();
     const boxes = {};
     const studs = {};

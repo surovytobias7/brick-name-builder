@@ -1,0 +1,268 @@
+// Library of special pieces for ready-made models that are not just bricks on a base
+// (slopes, curved slopes, wedge plates, brackets, round tiles, stars…). Plain data only:
+// each piece type describes its shape as simple solids, so the 3D view, the instruction
+// renders and the tests all use the same geometry.
+//
+// Units are studs: 1 = one stud (8 mm), a brick is 1.2 tall, a plate 0.4.
+// Local axes of a piece: x right, y up (the way its studs point), z towards the viewer.
+// A piece's nominal box starts at the origin: x 0..w, y 0..h, z 0..d.
+//
+// Solids:
+//   { t: 'box', min: [x, y, z], max: [x, y, z] }
+//   { t: 'prism', axis: 'x' | 'y' | 'z', pts: [[a, b], …], from, to }
+//       a polygon extruded along `axis`; its points are (z, y) for 'x', (x, z) for 'y', (x, y) for 'z'
+//   { t: 'cyl', axis: 'y', c: [x, y, z], r, h }   base centre, radius, height
+// Any solid may carry `color` to override the piece colour (printed details).
+// Studs: { c: [x, y, z], dir: 'y' | 'z' } at the base of the stud.
+
+export const BRICK_H = 1.2;
+export const PLATE_H = 0.4;
+export const STUD_R = 0.3;
+export const STUD_H = 0.18;
+
+const studGrid = (w, d, y) => {
+  const out = [];
+  for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) out.push({ c: [x + 0.5, y, z + 0.5], dir: 'y' });
+  return out;
+};
+
+const box = (w, h, d) => ({ t: 'box', min: [0, 0, 0], max: [w, h, d] });
+
+/** Points of an arc around (cx, cy), from angle a0 to a1 (radians), `n` segments. */
+function arc(cx, cy, r, a0, a1, n = 16) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+}
+
+/** Mirror points of a 1x1 / 2x2 footprint so a corner given as [sx, sz] (0 or 1) lands there. */
+const mirror = (pts, size, [fx, fz]) => pts.map(([x, z]) => [fx ? size - x : x, fz ? size - z : z]);
+
+/**
+ * Piece types. `size` is the nominal box [w, h, d]; `name` is the Slovak name (feminine,
+ * so a colour adjective can follow it); `part` the standard design ID where known.
+ */
+export const PART_TYPES = {
+  brick: {
+    name: ({ w, d }) => `kocka ${Math.min(w, d)}×${Math.max(w, d)}`,
+    part: ({ w, d }) => ({ '1x2': '3004', '2x2': '3003', '1x1': '3005', '1x4': '3010', '2x4': '3001' })[`${Math.min(w, d)}x${Math.max(w, d)}`] ?? '',
+    shape: ({ w, d }) => ({ size: [w, BRICK_H, d], solids: [box(w, BRICK_H, d)], studs: studGrid(w, d, BRICK_H) }),
+  },
+  plate: {
+    name: ({ w, d }) => `platnička ${Math.min(w, d)}×${Math.max(w, d)}`,
+    part: ({ w, d }) => ({ '1x2': '3023', '2x4': '3020', '4x4': '3031', '2x2': '3022', '1x1': '3024' })[`${Math.min(w, d)}x${Math.max(w, d)}`] ?? '',
+    shape: ({ w, d }) => ({ size: [w, PLATE_H, d], solids: [box(w, PLATE_H, d)], studs: studGrid(w, d, PLATE_H) }),
+  },
+  tile: {
+    name: ({ w, d }) => `hladká dlaždica ${Math.min(w, d)}×${Math.max(w, d)}`,
+    part: ({ w, d }) => ({ '1x2': '3069', '1x1': '3070', '2x2': '3068' })[`${Math.min(w, d)}x${Math.max(w, d)}`] ?? '',
+    shape: ({ w, d }) => ({ size: [w, PLATE_H, d], solids: [box(w, PLATE_H, d)], studs: [] }),
+  },
+  roundPlate: {
+    name: () => 'okrúhla platnička 1×1',
+    part: () => '4073',
+    shape: () => ({
+      size: [1, PLATE_H, 1],
+      solids: [{ t: 'cyl', axis: 'y', c: [0.5, 0, 0.5], r: 0.48, h: PLATE_H }],
+      studs: [{ c: [0.5, PLATE_H, 0.5], dir: 'y' }],
+    }),
+  },
+  eyeTile: {
+    name: () => 'okrúhla dlaždica 1×1 s okom',
+    part: () => '98138',
+    // White round tile, a big black iris and two white glints towards the top right
+    // (local -z is "up" once the tile is turned to face the viewer).
+    shape: () => ({
+      size: [1, PLATE_H, 1],
+      solids: [
+        { t: 'cyl', axis: 'y', c: [0.5, 0, 0.5], r: 0.48, h: PLATE_H },
+        { t: 'cyl', axis: 'y', c: [0.5, PLATE_H, 0.5], r: 0.36, h: 0.02, color: 'black' },
+        { t: 'cyl', axis: 'y', c: [0.62, PLATE_H + 0.02, 0.37], r: 0.13, h: 0.02, color: 'white' },
+        { t: 'cyl', axis: 'y', c: [0.4, PLATE_H + 0.02, 0.66], r: 0.06, h: 0.02, color: 'white' },
+      ],
+      studs: [],
+    }),
+  },
+  quarterTile: {
+    name: () => 'dlaždica štvrťkruh 1×1',
+    part: () => '25269',
+    // `round`: the corner [sx, sz] that is rounded off; the square corner is opposite it.
+    shape: ({ round }) => {
+      const pts = mirror([[1, 1], ...arc(1, 1, 1, Math.PI, Math.PI * 1.5)], 1, round);
+      return { size: [1, PLATE_H, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs: [] };
+    },
+  },
+  wedgeCut: {
+    name: () => 'klinová platnička 2×2 so zrezaným rohom',
+    part: () => '26601',
+    // `cut`: the corner [sx, sz] cut off diagonally (its stud is missing).
+    shape: ({ cut }) => {
+      const pts = mirror([[1, 0], [2, 0], [2, 2], [0, 2], [0, 1]], 2, cut);
+      const studs = studGrid(2, 2, PLATE_H).filter((s) => !(Math.floor(s.c[0]) === cut[0] && Math.floor(s.c[2]) === cut[1]));
+      return { size: [2, PLATE_H, 2], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs };
+    },
+  },
+  invSlope: {
+    name: () => 'obrátená šikmá kocka 2×2',
+    part: () => '3660',
+    // Studs underneath only at x 0..1; the slope rises towards x = 2.
+    shape: () => ({
+      size: [2, BRICK_H, 2],
+      solids: [{ t: 'prism', axis: 'z', pts: [[0, 0], [1, 0], [2, 0.92], [2, BRICK_H], [0, BRICK_H]], from: 0, to: 2 }],
+      studs: studGrid(2, 2, BRICK_H),
+    }),
+  },
+  curvedSlope: {
+    name: ({ d }) => `zahnutá šikmá kocka ${d}×2`,
+    part: ({ d }) => (d === 1 ? '11477' : '15068'),
+    // 2 long (x), `d` wide (z), 2/3 of a brick tall; `high`: the end that is tall ('left' | 'right').
+    shape: ({ d, high }) => {
+      const H = 0.8;
+      const lip = 0.18;
+      const curve = Array.from({ length: 17 }, (_, i) => {
+        const t = i / 16;
+        return [2 - 2 * t, lip + (H - lip) * Math.cos((t * Math.PI) / 2)];
+      });
+      let pts = [[0, 0], [2, 0], ...curve];
+      if (high === 'left') pts = pts.map(([x, y]) => [2 - x, y]);
+      return { size: [2, H, d], solids: [{ t: 'prism', axis: 'z', pts, from: 0, to: d }], studs: [] };
+    },
+  },
+  bracket: {
+    name: () => 'rohová spojka 1×2 – 2×2',
+    part: () => '44728',
+    // A 1x2 plate (studs up) with a 2x2 plate standing at its front edge, studs to the front.
+    shape: () => ({
+      size: [2, 2, 1 + PLATE_H],
+      solids: [
+        { t: 'box', min: [0, 0, 0], max: [2, PLATE_H, 1] },
+        { t: 'box', min: [0, 0, 1], max: [2, 2, 1 + PLATE_H] },
+      ],
+      studs: [
+        ...studGrid(2, 1, PLATE_H),
+        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1 + PLATE_H], dir: 'z' })),
+      ],
+    }),
+  },
+  jumper: {
+    name: () => 'posunovacia platnička 1×2',
+    part: () => '15573',
+    shape: () => ({ size: [2, PLATE_H, 1], solids: [box(2, PLATE_H, 1)], studs: [{ c: [1, PLATE_H, 0.5], dir: 'y' }] }),
+  },
+  roundCorner: {
+    name: () => 'rohová platnička 2×2 zaoblená',
+    part: () => '',
+    // An L of three studs with its elbow rounded; `missing`: the cell [mx, mz] left out.
+    shape: ({ missing }) => {
+      const base = [[1, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2], ...arc(1, 1, 1, Math.PI, Math.PI * 1.5).slice(0, -1)];
+      const pts = mirror(base, 2, missing.map((v) => 1 - v));
+      const studs = studGrid(2, 2, PLATE_H).filter((s) => !(Math.floor(s.c[0]) === missing[0] && Math.floor(s.c[2]) === missing[1]));
+      return { size: [2, PLATE_H, 2], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs };
+    },
+  },
+  star: {
+    name: () => 'hviezdička',
+    part: () => '11609',
+    // A flat five-pointed star clipped onto a stud.
+    shape: () => {
+      const pts = Array.from({ length: 10 }, (_, i) => {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 ? 0.22 : 0.5;
+        return [0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r];
+      });
+      return { size: [1, 0.26, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: 0.26 }], studs: [] };
+    },
+  },
+};
+
+/** Geometry of one piece type with its parameters. */
+export function partShape(type, params = {}) {
+  const def = PART_TYPES[type];
+  if (!def) throw new Error(`unknown piece type ${type}`);
+  return def.shape(params);
+}
+
+/** Parameters that only turn or mirror a piece: the same real part either way. */
+const ORIENTATION = new Set(['cut', 'round', 'high', 'missing']);
+
+/**
+ * Key that tells piece kinds apart in a parts list (type and size, no colour). Turned or
+ * mirrored copies of one part (a 1x2 lying either way, a corner cut left or right) share it.
+ */
+export function partKey(type, params = {}) {
+  const sized = 'w' in params && 'd' in params ? { ...params, w: Math.min(params.w, params.d), d: Math.max(params.w, params.d) } : params;
+  const p = Object.entries(sized)
+    .filter(([k]) => !ORIENTATION.has(k))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('') : v}`)
+    .join(',');
+  return p ? `${type}:${p}` : type;
+}
+
+// ---- Placement: quarter turns, then moved so the turned box starts at `at` ----
+
+/** Turn a point by quarter turns [rx, ry, rz], applied z first, then y, then x (three.js 'XYZ'). */
+export function turn([x, y, z], [rx = 0, ry = 0, rz = 0] = []) {
+  const rot = (a, b, q) => {
+    let [u, v] = [a, b];
+    for (let i = 0; i < ((q % 4) + 4) % 4; i++) [u, v] = [-v, u];
+    return [u, v];
+  };
+  [x, y] = rot(x, y, rz);
+  [z, x] = rot(z, x, ry);
+  [y, z] = rot(y, z, rx);
+  return [x, y, z];
+}
+
+function turnedBox(min, max, rot) {
+  const pts = [];
+  for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) pts.push(turn([x, y, z], rot));
+  return {
+    min: [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]))),
+    max: [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i]))),
+  };
+}
+
+/**
+ * Where a placed piece ends up: the turn and the offset to apply after it, and its
+ * world box (nominal size). `piece` = { type, params, rot, at }.
+ */
+export function placement(piece) {
+  const shape = partShape(piece.type, piece.params);
+  const rot = piece.rot ?? [0, 0, 0];
+  const nominal = turnedBox([0, 0, 0], shape.size, rot);
+  const offset = [0, 1, 2].map((i) => piece.at[i] - nominal.min[i]);
+  const world = (p) => turn(p, rot).map((v, i) => v + offset[i]);
+  return { shape, rot, offset, world, box: { min: [...piece.at], max: [0, 1, 2].map((i) => piece.at[i] + nominal.max[i] - nominal.min[i]) } };
+}
+
+/** World boxes of a placed piece's solids (studs left out: they plug into other pieces). */
+export function solidBoxes(piece) {
+  const { shape, rot, offset } = placement(piece);
+  return shape.solids.map((s) => {
+    let min;
+    let max;
+    if (s.t === 'box') [min, max] = [s.min, s.max];
+    else if (s.t === 'cyl') [min, max] = [[s.c[0] - s.r, s.c[1], s.c[2] - s.r], [s.c[0] + s.r, s.c[1] + s.h, s.c[2] + s.r]];
+    else {
+      const as = s.pts.map((p) => p[0]);
+      const bs = s.pts.map((p) => p[1]);
+      const [a0, a1, b0, b1] = [Math.min(...as), Math.max(...as), Math.min(...bs), Math.max(...bs)];
+      if (s.axis === 'z') [min, max] = [[a0, b0, s.from], [a1, b1, s.to]];
+      else if (s.axis === 'y') [min, max] = [[a0, s.from, b0], [a1, s.to, b1]];
+      else [min, max] = [[s.from, b0, a0], [s.to, b1, a1]];
+    }
+    const b = turnedBox(min, max, rot);
+    return { min: b.min.map((v, i) => v + offset[i]), max: b.max.map((v, i) => v + offset[i]), print: Boolean(s.color) };
+  });
+}
+
+/** World positions and directions of a placed piece's studs. */
+export function worldStuds(piece) {
+  const { shape, rot, world } = placement(piece);
+  return shape.studs.map((s) => {
+    const dir = turn(s.dir === 'z' ? [0, 0, 1] : [0, 1, 0], rot);
+    return { c: world(s.c), dir };
+  });
+}

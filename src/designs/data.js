@@ -20,6 +20,7 @@ export const DESIGN_COLORS = {
   leafgreen: '#4b9f4a',
   stemgreen: '#184632',
   silver: '#c9cdd1',
+  pearlgold: '#c9a13b',
 };
 
 /** Real part numbers (standard design IDs) of the bases. */

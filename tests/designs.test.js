@@ -55,3 +55,33 @@ test('every booklet step only adds bricks that hold on to what is built', async 
     }
   }
 });
+
+test('the reindeer: 33 pieces, nothing overlaps, every step adds new pieces, each sub-build holds together', async () => {
+  const { REINDEER } = await import('../src/designs/reindeer.js');
+  const { checkPartsDesign, partsDesignModel } = await import('../src/designs/partsModel.js');
+  assert.deepEqual(checkPartsDesign(REINDEER), []);
+  const m = partsDesignModel(REINDEER);
+  assert.equal(m.totalPieces, 33);
+  assert.equal(m.inventory.reduce((n, i) => n + i.count, 0), 33);
+  assert.equal(m.steps.reduce((n, s) => n + s.current.length, 0), 33);
+  // The last step joins the head to the body and shows everything.
+  assert.equal(m.steps.at(-1).current.length, 0);
+  assert.equal(m.steps.at(-1).done.length, 33);
+  for (const s of m.steps.slice(0, -1)) assert.ok(s.current.length > 0);
+});
+
+test('checkPartsDesign catches overlapping pieces', async () => {
+  const { REINDEER } = await import('../src/designs/reindeer.js');
+  const { checkPartsDesign } = await import('../src/designs/partsModel.js');
+  const extra = { id: 'x', type: 'brick', params: { w: 1, d: 2 }, color: 'red', at: [0, 0.4, 0] };
+  const broken = { ...REINDEER, parts: [...REINDEER.parts, extra], steps: [...REINDEER.steps.slice(0, -1), { build: 1, add: ['x'] }, REINDEER.steps.at(-1)] };
+  assert.ok(checkPartsDesign(broken).some((p) => p.startsWith('overlap')));
+});
+
+test('piece turns: a quarter turn about x points the studs to the front', async () => {
+  const { turn, worldStuds } = await import('../src/designs/parts.js');
+  assert.deepEqual(turn([0, 1, 0], [1, 0, 0]).map((v) => Math.round(v) + 0), [0, 0, 1]);
+  const studs = worldStuds({ type: 'plate', params: { w: 4, d: 4 }, color: 'tan', at: [1, 4.8, 1.4], rot: [1, 0, 0] });
+  assert.equal(studs.length, 16);
+  for (const s of studs) assert.deepEqual(s.dir.map((v) => Math.round(v) + 0), [0, 0, 1]);
+});
