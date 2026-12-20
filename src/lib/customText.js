@@ -1,7 +1,8 @@
 // User texts for the instruction booklet, remembered in localStorage.
 import { useEffect, useState } from 'react';
 
-const KEY = 'brick-name-builder-custom-text';
+export const CUSTOM_TEXT_KEY = 'brick-name-builder-custom-text';
+const KEY = CUSTOM_TEXT_KEY;
 
 export const LIMITS = {
   coverTitle: 40,
@@ -71,24 +72,49 @@ export function countCustom(c) {
   return n;
 }
 
-function load() {
+// Last texts per key for this visit. They win over localStorage while the latest
+// edit could not be saved there (storage blocked or full).
+const memory = new Map();
+const unsaved = new Set();
+
+function load(key) {
+  if (unsaved.has(key)) return memory.get(key);
   try {
-    return normalizeCustom(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    return normalizeCustom(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch {
-    return { ...EMPTY_CUSTOM };
+    return memory.get(key) ?? { ...EMPTY_CUSTOM };
   }
 }
 
-export function useCustomText() {
-  const [custom, setCustom] = useState(load);
+/**
+ * Booklet texts kept under `storageKey` (the generator's by default; each ready-made
+ * design has its own). Mount a new component for a new key.
+ */
+export function useCustomText(storageKey = KEY) {
+  const [custom, setCustom] = useState(() => load(storageKey));
   useEffect(() => {
+    memory.set(storageKey, custom);
     try {
-      if (countCustom(custom)) localStorage.setItem(KEY, JSON.stringify(custom));
-      else localStorage.removeItem(KEY);
+      if (countCustom(custom)) localStorage.setItem(storageKey, JSON.stringify(custom));
+      else localStorage.removeItem(storageKey);
+      unsaved.delete(storageKey);
     } catch {
-      /* storage unavailable: keep it for this visit only */
+      unsaved.add(storageKey); // keep it for this visit only
     }
-  }, [custom]);
+  }, [custom, storageKey]);
+  // Another browser tab saved these texts: take its copy, so our next edit builds on it.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== storageKey) return;
+      try {
+        setCustom(normalizeCustom(JSON.parse(e.newValue ?? 'null')));
+      } catch {
+        /* unreadable value: keep ours */
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [storageKey]);
 
   const api = {
     custom,
