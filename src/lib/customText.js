@@ -72,7 +72,12 @@ export function countCustom(c) {
   return n;
 }
 
+// Last texts per key for this visit, so they survive a tab switch even when
+// localStorage is blocked.
+const memory = new Map();
+
 function load(key) {
+  if (memory.has(key)) return memory.get(key);
   try {
     return normalizeCustom(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch {
@@ -87,6 +92,7 @@ function load(key) {
 export function useCustomText(storageKey = KEY) {
   const [custom, setCustom] = useState(() => load(storageKey));
   useEffect(() => {
+    memory.set(storageKey, custom);
     try {
       if (countCustom(custom)) localStorage.setItem(storageKey, JSON.stringify(custom));
       else localStorage.removeItem(storageKey);

@@ -194,9 +194,15 @@ function buildSteps(model) {
     if (model.view === 'volume') {
       const bricks = plate.pieces.filter((p) => p.kind !== 'deco');
       const decos = plate.pieces.filter((p) => p.kind === 'deco');
-      const top = Math.max(-1, ...bricks.map((p) => p.z));
+      // A brick with nothing under it is held by the layer above: show it in that step.
+      const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      const stepOf = new Map(
+        bricks.map((p) => [p, p.z === 0 || bricks.some((q) => q.z === p.z - 1 && overlaps(p, q)) ? p.z : p.z + 1]),
+      );
+      const top = Math.max(-1, ...stepOf.values());
       for (let layer = 0; layer <= top; layer++) {
-        steps.push({ plate: pi, current: bricks.filter((p) => p.z === layer), done: bricks.filter((p) => p.z <= layer) });
+        const current = bricks.filter((p) => stepOf.get(p) === layer);
+        if (current.length) steps.push({ plate: pi, current, done: bricks.filter((p) => stepOf.get(p) <= layer) });
       }
       if (decos.length) steps.push({ plate: pi, current: decos, done: plate.pieces });
     } else {
@@ -348,7 +354,15 @@ const unicodeNeeded = (s) => /[^\u0000-ÿ–—‘’“”…€]/.test(s);
  *   finalCaption, partsTitle, backText. Empty strings use the defaults.
  * @returns the jsPDF document; `doc.pageMeta` lists each page's type for the editor.
  */
-export async function buildInstructionsPdf(model, t, custom = {}, { preview = false, twoUp = false } = {}) {
+// Builds share module state (PX, FONT, the icon cache), so they run one at a time.
+let queue = Promise.resolve();
+export function buildInstructionsPdf(...args) {
+  const run = queue.then(() => buildPdf(...args));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function buildPdf(model, t, custom = {}, { preview = false, twoUp = false } = {}) {
   PX = preview ? PREVIEW_PX_PER_MM : PX_PER_MM;
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const name = model.name.trim();
@@ -377,6 +391,14 @@ export async function buildInstructionsPdf(model, t, custom = {}, { preview = fa
   const doc = twoUp
     ? new jsPDF({ unit: 72 / 25.4 / Math.SQRT2, format: [PAGE.w, PAGE.h * 2], orientation: 'portrait', compress: true })
     : new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
+  if (twoUp) {
+    // Font sizes are in points, not layout units: shrink them by the same 1/√2 so every
+    // text wraps and fits exactly as on the regular A4 page.
+    const setSize = doc.setFontSize.bind(doc);
+    const getSize = doc.getFontSize.bind(doc);
+    doc.setFontSize = (size) => setSize(size / Math.SQRT2);
+    doc.getFontSize = () => getSize() * Math.SQRT2;
+  }
   const allText = [...CUSTOM_FIELDS.map(val), ...tips, ...Object.values(stepNotes)].join(' ');
   // Core fonts only cover Latin-1: embed DejaVu for Slovak, or whenever a custom text needs it.
   FONT = t.pdfFont === 'dejavu' || unicodeNeeded(allText) ? await embedUnicodeFont(doc) : 'helvetica';

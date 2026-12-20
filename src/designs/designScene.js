@@ -304,6 +304,7 @@ export function createDesignScene(host) {
       dispose(group);
       Object.values(geo).forEach((x) => x.dispose());
       mats.forEach((m) => m.dispose());
+      sun.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
