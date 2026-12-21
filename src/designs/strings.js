@@ -6,7 +6,6 @@ const COLORS = {
   purple: 'fialová', pink: 'ružová', white: 'biela', lightgrey: 'svetlosivá', darkgrey: 'tmavosivá', black: 'čierna', tan: 'béžová', brown: 'hnedá',
   coral: 'koralová', mediumazure: 'tyrkysová', lavender: 'levanduľová', nougat: 'svetlohnedá', reddishbrown: 'červenohnedá', darkpink: 'tmavoružová', mediumlavender: 'svetlofialová',
   pearlgold: 'zlatá',
-  darktan: 'tmavobéžová',
 };
 
 const DECOS = {
