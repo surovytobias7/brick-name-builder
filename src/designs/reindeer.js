@@ -40,9 +40,10 @@ const parts = [
   P('eyeR', 'eyeTile', {}, 'white', [3, 4.8, 1.6], FACE),
   P('muzzle', 'muzzle', {}, 'white', [2, 3.8, 1.6], FACE),
   P('nose', 'roundPlate', {}, 'black', [2.5, 3.8, 2.0], FACE),
-  // Ears: wedged bricks lying flat, pushed onto the sides of the face's top corners, pointing out.
-  P('earL', 'wedgedBrick', { cut: [0, 1] }, 'tan', [-1, 5.0, 0.9]),
-  P('earR', 'wedgedBrick', { cut: [1, 1] }, 'tan', [5, 5.0, 0.9]),
+  // Ears: curved top bricks turned upside down (flat side up, the arch below), pushed onto the
+  // sides of the face's top corners, the arch pointing out.
+  P('earL', 'curvedTop', { high: 'left' }, 'darktan', [-1, 4.6, 0.9], [0, 0, 2]),
+  P('earR', 'curvedTop', { high: 'right' }, 'darktan', [5, 4.6, 0.9], [0, 0, 2]),
   // Antlers: on each side two rounded corner plates on top of the forehead, one behind the other,
   // the back one reaching out and up; a gold star on each.
   P('antlerBackL', 'roundCorner', { missing: [1, 0] }, 'reddishbrown', [0, 6.8, 1.2], FACE),

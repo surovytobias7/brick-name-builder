@@ -155,6 +155,25 @@ export const PART_TYPES = {
       return { size: [2, H, d], solids: [{ t: 'prism', axis: 'z', pts, from: 0, to: d }], studs: [] };
     },
   },
+  curvedTop: {
+    name: () => 'zaoblená kocka 1×2×1',
+    part: () => '5841',
+    // 2 long (x), 1 wide (z), a brick tall: one half square with a stud, the other half
+    // rounded down to the bottom edge (a quarter arch). `high`: the square half ('left' | 'right').
+    shape: ({ high }) => {
+      const arch = Array.from({ length: 17 }, (_, i) => {
+        const a = (i / 16) * (Math.PI / 2);
+        return [1 + Math.cos(a), BRICK_H * Math.sin(a)];
+      });
+      let pts = [[0, 0], ...arch, [0, BRICK_H]];
+      let stud = 0.5;
+      if (high === 'right') {
+        pts = pts.map(([x, y]) => [2 - x, y]);
+        stud = 1.5;
+      }
+      return { size: [2, BRICK_H, 1], solids: [{ t: 'prism', axis: 'z', pts, from: 0, to: 1 }], studs: [{ c: [stud, BRICK_H, 0.5], dir: 'y' }] };
+    },
+  },
   bracket: {
     name: () => 'rohová spojka 1×2 – 2×2',
     part: () => '99207',
