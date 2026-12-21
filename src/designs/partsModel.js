@@ -1,7 +1,7 @@
 // Turns a model made of special pieces (reindeer.js) into the model shape the designs
 // tab, the booklet and the one-sheet plans use, and checks that it can be built.
 import { STUD_CM } from '../lib/layout.js';
-import { PART_TYPES, partKey, pieceContains, placement, solidBoxes } from './parts.js';
+import { PART_TYPES, containsTest, partKey, placement, solidBoxes } from './parts.js';
 import { DS } from './strings.js';
 
 /** Piece kinds by key (type + parameters), so a parts list entry can be drawn again. */
@@ -106,16 +106,22 @@ export function partsDesignModel(design) {
 const EPS = 1e-6;
 const overlap = (a, b) => [0, 1, 2].every((i) => a.min[i] < b.max[i] - EPS && b.min[i] < a.max[i] - EPS);
 
+/**
+ * Sample spacing (studs) when boxes overlap: overlaps thinner than about this are taken as
+ * the normal fit between real pieces, anything bigger is found.
+ */
+const SAMPLE = 0.1;
+
 /** Boxes that overlap may still hold shapes that do not (a cut corner, a curve): look inside. */
-function shapesOverlap(a, b, x, y) {
+function shapesOverlap(inA, inB, x, y) {
   const lo = [0, 1, 2].map((i) => Math.max(x.min[i], y.min[i]));
   const hi = [0, 1, 2].map((i) => Math.min(x.max[i], y.max[i]));
-  const N = 6;
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < N; j++) {
-      for (let k = 0; k < N; k++) {
-        const p = [i, j, k].map((n, axis) => lo[axis] + ((n + 0.5) / N) * (hi[axis] - lo[axis]));
-        if (pieceContains(a, p) && pieceContains(b, p)) return true;
+  const n = hi.map((h, i) => Math.max(2, Math.ceil((h - lo[i]) / SAMPLE)));
+  for (let i = 0; i < n[0]; i++) {
+    for (let j = 0; j < n[1]; j++) {
+      for (let k = 0; k < n[2]; k++) {
+        const p = [i, j, k].map((m, axis) => lo[axis] + ((m + 0.5) / n[axis]) * (hi[axis] - lo[axis]));
+        if (inA(p) && inB(p)) return true;
       }
     }
   }
@@ -130,10 +136,11 @@ const touch = (a, b) => [0, 1, 2].every((i) => a.min[i] <= b.max[i] + EPS && b.m
 export function checkPartsDesign(design) {
   const problems = [];
   const boxes = new Map(design.parts.map((p) => [p.id, solidBoxes(p).filter((b) => !b.print)]));
+  const inside = new Map(design.parts.map((p) => [p.id, containsTest(p)]));
   for (let i = 0; i < design.parts.length; i++) {
     for (let j = i + 1; j < design.parts.length; j++) {
-      const [a, b] = [design.parts[i], design.parts[j]];
-      if (boxes.get(a.id).some((x) => boxes.get(b.id).some((y) => overlap(x, y) && shapesOverlap(a, b, x, y)))) problems.push(`overlap: ${a.id} and ${b.id}`);
+      const [a, b] = [design.parts[i].id, design.parts[j].id];
+      if (boxes.get(a).some((x) => boxes.get(b).some((y) => overlap(x, y) && shapesOverlap(inside.get(a), inside.get(b), x, y)))) problems.push(`overlap: ${a} and ${b}`);
     }
   }
   const added = design.steps.flatMap((s) => s.add);
@@ -142,13 +149,15 @@ export function checkPartsDesign(design) {
     if (n !== 1) problems.push(`${p.id} is added ${n} times`);
   }
   for (const id of added) if (!boxes.has(id)) problems.push(`unknown piece ${id}`);
+  // Unknown pieces are reported above; the connection checks below leave them out.
+  const known = (s) => s.add.filter((id) => boxes.has(id));
   const touching = (a, b) => boxes.get(a).some((x) => boxes.get(b).some((y) => touch(x, y)));
   // After every step, each piece built so far must hold on (through the pieces it touches)
   // to the bottom of its sub-build: nothing may hang in the air waiting for a later step.
   const bottom = (id) => Math.min(...boxes.get(id).map((b) => b.min[1]));
   const doneSoFar = new Map();
   design.steps.forEach((s, i) => {
-    const ids = [...(doneSoFar.get(s.build) ?? []), ...s.add.filter((id) => boxes.has(id))];
+    const ids = [...(doneSoFar.get(s.build) ?? []), ...known(s)];
     doneSoFar.set(s.build, ids);
     if (!ids.length) return;
     const low = Math.min(...ids.map(bottom));
@@ -165,7 +174,7 @@ export function checkPartsDesign(design) {
     for (const id of ids) if (!reached.has(id)) problems.push(`step ${i + 1}: ${id} hangs in the air`);
   });
   // Each sub-build, once finished, is one piece; so is the whole model.
-  const groups = [...new Set(design.steps.map((s) => s.build))].map((b) => design.steps.filter((s) => s.build === b).flatMap((s) => s.add));
+  const groups = [...new Set(design.steps.map((s) => s.build))].map((b) => design.steps.filter((s) => s.build === b).flatMap(known));
   for (const ids of [...groups.filter((g) => g.length), design.parts.map((p) => p.id)]) {
     const reached = new Set([ids[0]]);
     for (let grew = true; grew; ) {

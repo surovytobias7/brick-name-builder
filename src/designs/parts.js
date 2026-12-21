@@ -105,26 +105,27 @@ export const PART_TYPES = {
     }),
   },
   wedgedBrick: {
-    // Left and right are different parts: mirroring the cut on one axis swaps them.
-    name: ({ cut }) => `klinová kocka 1×2 so zrezaným koncom, ${cut[0] === cut[1] ? 'ľavá' : 'pravá'}`,
-    part: ({ cut }) => (cut[0] === cut[1] ? '29120' : '29119'),
-    key: ({ cut }) => ({ hand: cut[0] === cut[1] ? 'L' : 'R' }),
-    // 2 long (x), 1 wide (z), smooth on top. One long side curves in over the outer half, leaving a narrower tip; under the
-    // wide end a foot with the stud holder, the rest is raised. `cut`: [sx, sz], the tip is at
-    // x = 2 * sx and the curved side at z = sz (so [1, 0] is the part as drawn below).
+    // Left and right are different parts: mirroring the cut on one axis swaps them. As in
+    // LDraw, the left one (29120) has the curved side on the left seen from its tip, so
+    // tip at +x and curve at z = 0 (`cut` [1, 0]) is the left part.
+    name: ({ cut }) => `klinová kocka 1×2 so zrezaným koncom, ${cut[0] === cut[1] ? 'pravá' : 'ľavá'}`,
+    part: ({ cut }) => (cut[0] === cut[1] ? '29119' : '29120'),
+    key: ({ cut }) => ({ hand: cut[0] === cut[1] ? 'R' : 'L' }),
+    // 2 long (x), 1 wide (z), smooth on top. One long side curves in over the outer half, leaving
+    // a narrower tip. Underneath, the tip half reaches down to the bottom, while the wide half
+    // is raised by a plate, its stud holder clipping onto a plate under it. `cut`: [sx, sz], the
+    // tip is at x = 2 * sx and the curved side at z = sz (so [1, 0] is the part as drawn below).
     shape: ({ cut }) => {
-      const curve = Array.from({ length: 13 }, (_, i) => {
-        const t = i / 12;
-        return [0.9 + 1.1 * t, 0.55 * (1 - Math.cos((t * Math.PI) / 2))];
-      });
+      const zAt = (x) => (x <= 0.9 ? 0 : 0.55 * (1 - Math.cos((((x - 0.9) / 1.1) * Math.PI) / 2)));
+      const curve = Array.from({ length: 13 }, (_, i) => 0.9 + (1.1 * i) / 12).map((x) => [x, zAt(x)]);
       const at = ([x, z]) => [cut[0] ? x : 2 - x, cut[1] ? 1 - z : z];
       const pts = [[0, 0], ...curve, [2, 1], [0, 1]].map(at);
-      const foot = [[0, 0], [0.9, 0], [0.9, 1], [0, 1]].map(at);
+      const foot = [[1, zAt(1)], ...curve.filter(([x]) => x > 1), [2, 1], [1, 1]].map(at);
       return {
         size: [2, 0.8, 1],
         solids: [
-          { t: 'prism', axis: 'y', pts, from: 0.3, to: 0.8 },
-          { t: 'prism', axis: 'y', pts: foot, from: 0, to: 0.3 },
+          { t: 'prism', axis: 'y', pts, from: PLATE_H, to: 0.8 },
+          { t: 'prism', axis: 'y', pts: foot, from: 0, to: PLATE_H },
         ],
         studs: [],
       };
@@ -182,16 +183,17 @@ export const PART_TYPES = {
   bracket: {
     name: () => 'rohová spojka 1×2 – 2×2',
     part: () => '99207',
-    // A 1x2 plate (studs up) with a 2x2 plate rising from its front edge, studs to the front.
+    // A 1x2 plate (studs up) with a 2x2 plate rising in front of its front edge, studs to
+    // the front (as in LDraw: the upright's back face is flush with the plate's front edge).
     shape: () => ({
-      size: [2, 2, 1.2],
+      size: [2, 2, 1 + PLATE_H],
       solids: [
         { t: 'box', min: [0, 0, 0], max: [2, PLATE_H, 1] },
-        { t: 'box', min: [0, 0, 0.8], max: [2, 2, 1.2] },
+        { t: 'box', min: [0, 0, 1], max: [2, 2, 1 + PLATE_H] },
       ],
       studs: [
         ...studGrid(2, 1, PLATE_H),
-        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1.2], dir: 'z' })),
+        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1 + PLATE_H], dir: 'z' })),
       ],
     }),
   },
@@ -322,17 +324,27 @@ function inPolygon(a, b, pts) {
   return inside;
 }
 
+/**
+ * A test for world points inside one of a placed piece's solids (printed details left
+ * out). Build it once per piece when testing many points.
+ */
+export function containsTest(piece) {
+  const { shape, rot, offset } = placement(piece);
+  return (point) => {
+    const [x, y, z] = turnBack(point.map((v, i) => v - offset[i]), rot);
+    return shape.solids.some((s) => {
+      if (s.color) return false;
+      if (s.t === 'box') return x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2];
+      if (s.t === 'cyl') return y > s.c[1] && y < s.c[1] + s.h && (x - s.c[0]) ** 2 + (z - s.c[2]) ** 2 < s.r ** 2;
+      const [along, a, b] = { x: [x, z, y], y: [y, x, z], z: [z, x, y] }[s.axis];
+      return along > s.from && along < s.to && inPolygon(a, b, s.pts);
+    });
+  };
+}
+
 /** Is a world point inside one of a placed piece's solids (printed details left out)? */
 export function pieceContains(piece, point) {
-  const { shape, rot, offset } = placement(piece);
-  const [x, y, z] = turnBack(point.map((v, i) => v - offset[i]), rot);
-  return shape.solids.some((s) => {
-    if (s.color) return false;
-    if (s.t === 'box') return x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2];
-    if (s.t === 'cyl') return y > s.c[1] && y < s.c[1] + s.h && (x - s.c[0]) ** 2 + (z - s.c[2]) ** 2 < s.r ** 2;
-    const [along, a, b] = { x: [x, z, y], y: [y, x, z], z: [z, x, y] }[s.axis];
-    return along > s.from && along < s.to && inPolygon(a, b, s.pts);
-  });
+  return containsTest(piece)(point);
 }
 
 /** World boxes of a placed piece's solids (studs left out: they plug into other pieces). */

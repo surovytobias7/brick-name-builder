@@ -103,3 +103,32 @@ test('pieces whose boxes overlap but whose shapes only meet at a cut corner are 
   assert.ok(pieceContains(turned, [3, 1.5, 0.2]));
   assert.ok(!pieceContains(turned, [1.2, 0.1, 0.2]));
 });
+
+test('overlaps along a cut edge: hairlines are the normal fit, a real overlap is found', async () => {
+  const { checkPartsDesign } = await import('../src/designs/partsModel.js');
+  const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [0, 0, 0] };
+  const brick = (at) => ({ id: 'b', type: 'brick', params: { w: 1, d: 1 }, color: 'tan', at });
+  const overlaps = (at) => checkPartsDesign({ parts: [face, brick(at)], steps: [{ build: 1, add: ['face', 'b'] }] }).some((p) => p.startsWith('overlap'));
+  // Less than a tenth of a stud (under a millimetre) into the cut edge: a fit, not a clash.
+  assert.ok(!overlaps([-0.8, 0, 0.34]));
+  // A quarter of a stud into it is a clash.
+  assert.ok(overlaps([-0.6, 0, 0.25]));
+  assert.ok(overlaps([-0.75, 0, 0]));
+});
+
+test('a step naming an unknown piece is reported, not a crash', async () => {
+  const { checkPartsDesign } = await import('../src/designs/partsModel.js');
+  const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [0, 0, 0] };
+  const problems = checkPartsDesign({ parts: [face], steps: [{ build: 1, add: ['face', 'unknown'] }] });
+  assert.deepEqual(problems, ['unknown piece unknown']);
+});
+
+test('left and right wedged bricks are told apart with their LDraw numbers', async () => {
+  const { PART_TYPES, partKey } = await import('../src/designs/parts.js');
+  const w = PART_TYPES.wedgedBrick;
+  // Tip at +x, curved side at z = 0: the left one (29120).
+  assert.equal(w.part({ cut: [1, 0] }), '29120');
+  assert.equal(w.part({ cut: [0, 1] }), '29120');
+  assert.equal(w.part({ cut: [0, 0] }), '29119');
+  assert.notEqual(partKey('wedgedBrick', { cut: [1, 0] }), partKey('wedgedBrick', { cut: [0, 0] }));
+});

@@ -288,7 +288,8 @@ function drawLeporello(art, iconsFor, model, texts) {
     }
   }
 
-  // Fold lines between the pages, with a small hint at the top of each.
+  // Fold lines between the pages, each with a small hint along it halfway down, in the gap
+  // between the pages' contents (clear of the printer's edge).
   ctx.strokeStyle = '#aab3bd';
   ctx.lineWidth = mm(0.25);
   ctx.setLineDash([mm(2), mm(2)]);
@@ -302,15 +303,20 @@ function drawLeporello(art, iconsFor, model, texts) {
   ctx.fillStyle = '#8a95a1';
   ctx.font = `600 ${mm(2.2)}px ${BODY}`;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
+  ctx.textBaseline = 'middle';
   const label = ctx.measureText(texts.foldHere).width + mm(2);
   for (let i = 1; i < 4; i++) {
+    ctx.save();
+    ctx.translate(mm(pw * i), mm(H / 2));
+    ctx.rotate(-Math.PI / 2);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mm(pw * i) - label / 2, mm(0.6), label, mm(3.2));
+    ctx.fillRect(-label / 2, -mm(1.6), label, mm(3.2));
     ctx.fillStyle = '#8a95a1';
-    ctx.fillText(texts.foldHere, mm(pw * i), mm(1.2));
+    ctx.fillText(texts.foldHere, 0, mm(0.1));
+    ctx.restore();
   }
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
   return { canvas, w: W, h: H };
 }
 
