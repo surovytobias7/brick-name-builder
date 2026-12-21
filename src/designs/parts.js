@@ -108,10 +108,25 @@ export const PART_TYPES = {
     name: ({ cut }) => `klinová kocka 1×2 so zrezaným koncom, ${cut[0] === cut[1] ? 'ľavá' : 'pravá'}`,
     part: ({ cut }) => (cut[0] === cut[1] ? '29120' : '29119'),
     key: ({ cut }) => ({ hand: cut[0] === cut[1] ? 'L' : 'R' }),
-    // 2 long (x), 1 wide (z), smooth on top; `cut`: the corner [sx, sz] cut off at the narrow end.
+    // 2 long (x), 1 wide (z), smooth on top. One long side curves in over the outer half, leaving a narrower tip; under the
+    // wide end a foot with the stud holder, the rest is raised. `cut`: [sx, sz], the tip is at
+    // x = 2 * sx and the curved side at z = sz (so [1, 0] is the part as drawn below).
     shape: ({ cut }) => {
-      const pts = [[0.8, 0], [2, 0], [2, 1], [0, 1], [0, 0.6]].map(([x, z]) => [cut[0] ? 2 - x : x, cut[1] ? 1 - z : z]);
-      return { size: [2, 0.8, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: 0.8 }], studs: [] };
+      const curve = Array.from({ length: 13 }, (_, i) => {
+        const t = i / 12;
+        return [0.9 + 1.1 * t, 0.55 * (1 - Math.cos((t * Math.PI) / 2))];
+      });
+      const at = ([x, z]) => [cut[0] ? x : 2 - x, cut[1] ? 1 - z : z];
+      const pts = [[0, 0], ...curve, [2, 1], [0, 1]].map(at);
+      const foot = [[0, 0], [0.9, 0], [0.9, 1], [0, 1]].map(at);
+      return {
+        size: [2, 0.8, 1],
+        solids: [
+          { t: 'prism', axis: 'y', pts, from: 0.3, to: 0.8 },
+          { t: 'prism', axis: 'y', pts: foot, from: 0, to: 0.3 },
+        ],
+        studs: [],
+      };
     },
   },
   invSlope: {
