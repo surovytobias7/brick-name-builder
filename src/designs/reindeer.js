@@ -28,28 +28,30 @@ const parts = [
   P('neckTop', 'plate', { w: 2, d: 1 }, 'tan', [2, 4.4, 0]),
   P('chest', 'tile', { w: 2, d: 1 }, 'tan', [2, 3.2, 1]),
   // ---- Head, built facing forward on a bracket (its 2x2 face is at z = 1.2) ----
+  // Pieces as in the LEGO store model "Festive Reindeer" (REINDEER-1 on Rebrickable).
   P('bracket', 'bracket', {}, 'darkblue', [2, 4.8, 0]),
-  // Cheeks: wedge plates on the bracket's lower studs, hanging one stud below it, outer bottom corners cut.
-  P('cheekL', 'wedgeCut', { cut: [0, 1] }, 'tan', [1, 3.8, 1.2], FACE),
-  P('cheekR', 'wedgeCut', { cut: [1, 1] }, 'tan', [3, 3.8, 1.2], FACE),
-  // Forehead: wedge plates on the bracket's upper studs, reaching one stud above it, top outer corners cut.
-  P('browL', 'wedgeCut', { cut: [0, 0] }, 'tan', [1, 5.8, 1.2], FACE),
-  P('browR', 'wedgeCut', { cut: [1, 0] }, 'tan', [3, 5.8, 1.2], FACE),
-  // Eyes on the cheeks' upper inner studs, right under the forehead.
+  // Face: a 2x4 wedge plate on the bracket's lower studs, wide edge up, hanging one stud below it.
+  P('face', 'wedgePlate', {}, 'tan', [1, 3.8, 1.2], FACE),
+  // Forehead: two wedged bricks on the bracket's upper studs, smooth side to the front, top outer corners cut.
+  P('browL', 'wedgedBrick', { cut: [0, 0] }, 'tan', [1, 5.8, 1.2], FACE),
+  P('browR', 'wedgedBrick', { cut: [1, 0] }, 'tan', [3, 5.8, 1.2], FACE),
+  // Eyes on the face's upper studs, the white half-round jumper on its lower studs, the nose on the jumper.
   P('eyeL', 'eyeTile', {}, 'white', [2, 4.8, 1.6], FACE),
   P('eyeR', 'eyeTile', {}, 'white', [3, 4.8, 1.6], FACE),
-  // Muzzle: a white half-round plate across both cheeks, the black nose on its middle stud.
   P('muzzle', 'muzzle', {}, 'white', [2, 3.8, 1.6], FACE),
   P('nose', 'roundPlate', {}, 'black', [2.5, 3.8, 2.0], FACE),
-  // Ears: curved slopes on the cheeks' outer studs, sticking out sideways, thick end at the head.
-  P('earL', 'curvedSlope', { d: 1, high: 'right' }, 'tan', [0, 4.8, 1.6], FACE),
-  P('earR', 'curvedSlope', { d: 1, high: 'left' }, 'tan', [4, 4.8, 1.6], FACE),
-  // Antlers: rounded corner plates on the forehead's top inner studs, curving up and out, two gold stars on each.
-  P('antlerL', 'roundCorner', { missing: [1, 0] }, 'reddishbrown', [1, 6.8, 1.6], FACE),
-  P('antlerR', 'roundCorner', { missing: [0, 0] }, 'reddishbrown', [3, 6.8, 1.6], FACE),
-  P('starL1', 'star', {}, 'pearlgold', [1, 7.8, 2.0], FACE),
+  // Ears: wedged bricks lying flat behind the face's top corners, pointing out sideways.
+  P('earL', 'wedgedBrick', { cut: [0, 1] }, 'tan', [-0.6, 5.0, 0.2]),
+  P('earR', 'wedgedBrick', { cut: [1, 1] }, 'tan', [4.6, 5.0, 0.2]),
+  // Antlers: on each side two rounded corner plates on top of the forehead, one behind the other,
+  // the back one reaching out and up; a gold star on each.
+  P('antlerBackL', 'roundCorner', { missing: [1, 0] }, 'reddishbrown', [0, 6.8, 1.2], FACE),
+  P('antlerBackR', 'roundCorner', { missing: [0, 0] }, 'reddishbrown', [4, 6.8, 1.2], FACE),
+  P('starL1', 'star', {}, 'pearlgold', [0, 7.8, 1.6], FACE),
+  P('starR1', 'star', {}, 'pearlgold', [5, 7.8, 1.6], FACE),
+  P('antlerFrontL', 'roundCorner', { missing: [1, 0] }, 'reddishbrown', [1, 6.8, 1.6], FACE),
+  P('antlerFrontR', 'roundCorner', { missing: [0, 0] }, 'reddishbrown', [3, 6.8, 1.6], FACE),
   P('starL2', 'star', {}, 'pearlgold', [2, 6.8, 2.0], FACE),
-  P('starR1', 'star', {}, 'pearlgold', [4, 7.8, 2.0], FACE),
   P('starR2', 'star', {}, 'pearlgold', [3, 6.8, 2.0], FACE),
 ];
 
@@ -67,12 +69,13 @@ const steps = [
   { build: 1, add: ['belly'] },
   { build: 1, add: ['back'] },
   { build: 1, add: ['tail', 'neck', 'neckTop', 'chest'] },
-  // The bracket and the first face pieces, seen from behind so the bracket shows.
-  { build: 2, add: ['bracket', 'cheekL', 'cheekR'], view: REAR },
+  // The bracket and the face, seen from behind so the bracket shows.
+  { build: 2, add: ['bracket', 'face'], view: REAR },
   { build: 2, add: ['browL', 'browR'] },
   { build: 2, add: ['eyeL', 'eyeR', 'muzzle', 'nose'] },
-  { build: 2, add: ['earL', 'earR'] },
-  { build: 2, add: ['antlerL', 'antlerR', 'starL1', 'starL2', 'starR1', 'starR2'] },
+  { build: 2, add: ['earL', 'earR'], view: REAR },
+  { build: 2, add: ['antlerBackL', 'antlerBackR', 'starL1', 'starR1'] },
+  { build: 2, add: ['antlerFrontL', 'antlerFrontR', 'starL2', 'starR2'] },
   // The bracket goes on the neck: from the side, so the joint shows.
   { build: 3, add: [], view: SIDE },
 ];

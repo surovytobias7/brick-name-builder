@@ -70,7 +70,7 @@ export const PART_TYPES = {
   },
   eyeTile: {
     name: () => 'okrúhla dlaždica 1×1 s okom',
-    part: () => '98138',
+    part: () => '98138pr9981',
     // White round tile, a big black iris and two white glints towards the top right
     // (local -z is "up" once the tile is turned to face the viewer).
     shape: () => ({
@@ -93,14 +93,25 @@ export const PART_TYPES = {
       return { size: [1, PLATE_H, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs: [] };
     },
   },
-  wedgeCut: {
-    name: () => 'klinová platnička 2×2 so zrezaným rohom',
-    part: () => '26601',
-    // `cut`: the corner [sx, sz] cut off diagonally (its stud is missing).
+  wedgePlate: {
+    name: () => 'klinová platnička 2×4',
+    part: () => '51739',
+    // 4 wide along the back (local z = 0), 2 along the front, both sides cut; a 2x2 block of studs in the middle.
+    shape: () => ({
+      size: [4, PLATE_H, 2],
+      solids: [{ t: 'prism', axis: 'y', pts: [[0, 0], [4, 0], [3, 2], [1, 2]], from: 0, to: PLATE_H }],
+      studs: [[1.5, 0.5], [2.5, 0.5], [1.5, 1.5], [2.5, 1.5]].map(([x, z]) => ({ c: [x, PLATE_H, z], dir: 'y' })),
+    }),
+  },
+  wedgedBrick: {
+    // Left and right are different parts: mirroring the cut on one axis swaps them.
+    name: ({ cut }) => `klinová kocka 1×2 so zrezaným koncom, ${cut[0] === cut[1] ? 'ľavá' : 'pravá'}`,
+    part: ({ cut }) => (cut[0] === cut[1] ? '29120' : '29119'),
+    key: ({ cut }) => ({ hand: cut[0] === cut[1] ? 'L' : 'R' }),
+    // 2 long (x), 1 wide (z), smooth on top; `cut`: the corner [sx, sz] cut off at the narrow end.
     shape: ({ cut }) => {
-      const pts = mirror([[1, 0], [2, 0], [2, 2], [0, 2], [0, 1]], 2, cut);
-      const studs = studGrid(2, 2, PLATE_H).filter((s) => !(Math.floor(s.c[0]) === cut[0] && Math.floor(s.c[2]) === cut[1]));
-      return { size: [2, PLATE_H, 2], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs };
+      const pts = [[0.8, 0], [2, 0], [2, 1], [0, 1], [0, 0.6]].map(([x, z]) => [cut[0] ? 2 - x : x, cut[1] ? 1 - z : z]);
+      return { size: [2, 0.8, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: 0.8 }], studs: [] };
     },
   },
   invSlope: {
@@ -152,7 +163,7 @@ export const PART_TYPES = {
   },
   muzzle: {
     name: () => 'polkruhová platnička 1×2 s výstupkom v strede',
-    part: () => '',
+    part: () => '1745',
     // Flat along the back (local z = 0), a half circle towards the front; one stud in the middle.
     shape: () => {
       const pts = [[0, 0], [2, 0], ...arc(1, 0, 1, 0, Math.PI).slice(1, -1)];
@@ -200,6 +211,8 @@ const ORIENTATION = new Set(['cut', 'round', 'high', 'missing']);
  * mirrored copies of one part (a 1x2 lying either way, a corner cut left or right) share it.
  */
 export function partKey(type, params = {}) {
+  const def = PART_TYPES[type];
+  if (def?.key) params = { ...params, ...def.key(params) };
   const sized = 'w' in params && 'd' in params ? { ...params, w: Math.min(params.w, params.d), d: Math.max(params.w, params.d) } : params;
   const p = Object.entries(sized)
     .filter(([k]) => !ORIENTATION.has(k))
