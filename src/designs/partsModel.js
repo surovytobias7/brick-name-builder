@@ -1,7 +1,7 @@
 // Turns a model made of special pieces (reindeer.js) into the model shape the designs
 // tab, the booklet and the one-sheet plans use, and checks that it can be built.
 import { STUD_CM } from '../lib/layout.js';
-import { PART_TYPES, partKey, placement, solidBoxes } from './parts.js';
+import { PART_TYPES, partKey, pieceContains, placement, solidBoxes } from './parts.js';
 import { DS } from './strings.js';
 
 /** Piece kinds by key (type + parameters), so a parts list entry can be drawn again. */
@@ -105,6 +105,22 @@ export function partsDesignModel(design) {
 
 const EPS = 1e-6;
 const overlap = (a, b) => [0, 1, 2].every((i) => a.min[i] < b.max[i] - EPS && b.min[i] < a.max[i] - EPS);
+
+/** Boxes that overlap may still hold shapes that do not (a cut corner, a curve): look inside. */
+function shapesOverlap(a, b, x, y) {
+  const lo = [0, 1, 2].map((i) => Math.max(x.min[i], y.min[i]));
+  const hi = [0, 1, 2].map((i) => Math.min(x.max[i], y.max[i]));
+  const N = 6;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      for (let k = 0; k < N; k++) {
+        const p = [i, j, k].map((n, axis) => lo[axis] + ((n + 0.5) / N) * (hi[axis] - lo[axis]));
+        if (pieceContains(a, p) && pieceContains(b, p)) return true;
+      }
+    }
+  }
+  return false;
+}
 const touch = (a, b) => [0, 1, 2].every((i) => a.min[i] <= b.max[i] + EPS && b.min[i] <= a.max[i] + EPS);
 
 /**
@@ -117,7 +133,7 @@ export function checkPartsDesign(design) {
   for (let i = 0; i < design.parts.length; i++) {
     for (let j = i + 1; j < design.parts.length; j++) {
       const [a, b] = [design.parts[i], design.parts[j]];
-      if (boxes.get(a.id).some((x) => boxes.get(b.id).some((y) => overlap(x, y)))) problems.push(`overlap: ${a.id} and ${b.id}`);
+      if (boxes.get(a.id).some((x) => boxes.get(b.id).some((y) => overlap(x, y) && shapesOverlap(a, b, x, y)))) problems.push(`overlap: ${a.id} and ${b.id}`);
     }
   }
   const added = design.steps.flatMap((s) => s.add);

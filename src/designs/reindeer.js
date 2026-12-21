@@ -23,7 +23,7 @@ const parts = [
   // ---- Body: the belly slope on the back legs, a 2x4 plate on top, tail and neck ----
   P('belly', 'invSlope', {}, 'tan', [0, 1.6, 0]),
   P('back', 'plate', { w: 4, d: 2 }, 'tan', [0, 2.8, 0]),
-  P('tail', 'curvedSlope', { d: 2, high: 'right' }, 'tan', [-1, 3.2, 0]),
+  P('tail', 'curvedSlope', { d: 2, high: 'right' }, 'tan', [0, 3.2, 0]),
   P('neck', 'brick', { w: 2, d: 1 }, 'tan', [2, 3.2, 0]),
   P('neckTop', 'plate', { w: 2, d: 1 }, 'tan', [2, 4.4, 0]),
   P('chest', 'tile', { w: 2, d: 1 }, 'tan', [2, 3.2, 1]),

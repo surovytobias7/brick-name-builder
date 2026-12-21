@@ -96,10 +96,11 @@ export const PART_TYPES = {
   wedgePlate: {
     name: () => 'klinová platnička 2×4',
     part: () => '51739',
-    // 4 wide along the back (local z = 0), 2 along the front, both sides cut; a 2x2 block of studs in the middle.
+    // 4 wide along the back (local z = 0), 2 along the front, both sides cut (straight for the
+    // last fifth of a stud); a 2x2 block of studs in the middle.
     shape: () => ({
       size: [4, PLATE_H, 2],
-      solids: [{ t: 'prism', axis: 'y', pts: [[0, 0], [4, 0], [3, 2], [1, 2]], from: 0, to: PLATE_H }],
+      solids: [{ t: 'prism', axis: 'y', pts: [[0, 0], [4, 0], [3, 1.8], [3, 2], [1, 2], [1, 1.8]], from: 0, to: PLATE_H }],
       studs: [[1.5, 0.5], [2.5, 0.5], [1.5, 1.5], [2.5, 1.5]].map(([x, z]) => ({ c: [x, PLATE_H, z], dir: 'y' })),
     }),
   },
@@ -295,6 +296,43 @@ export function placement(piece) {
   const offset = [0, 1, 2].map((i) => piece.at[i] - nominal.min[i]);
   const world = (p) => turn(p, rot).map((v, i) => v + offset[i]);
   return { shape, rot, offset, world, box: { min: [...piece.at], max: [0, 1, 2].map((i) => piece.at[i] + nominal.max[i] - nominal.min[i]) } };
+}
+
+/** Undo `turn`: the same quarter turns backwards, x first, then y, then z. */
+function turnBack([x, y, z], [rx = 0, ry = 0, rz = 0] = []) {
+  const rot = (a, b, q) => {
+    let [u, v] = [a, b];
+    for (let i = 0; i < ((q % 4) + 4) % 4; i++) [u, v] = [v, -u];
+    return [u, v];
+  };
+  [y, z] = rot(y, z, rx);
+  [z, x] = rot(z, x, ry);
+  [x, y] = rot(x, y, rz);
+  return [x, y, z];
+}
+
+/** Is (a, b) inside the polygon `pts` (even-odd rule)? */
+function inPolygon(a, b, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ai, bi] = pts[i];
+    const [aj, bj] = pts[j];
+    if (bi > b !== bj > b && a < ((aj - ai) * (b - bi)) / (bj - bi) + ai) inside = !inside;
+  }
+  return inside;
+}
+
+/** Is a world point inside one of a placed piece's solids (printed details left out)? */
+export function pieceContains(piece, point) {
+  const { shape, rot, offset } = placement(piece);
+  const [x, y, z] = turnBack(point.map((v, i) => v - offset[i]), rot);
+  return shape.solids.some((s) => {
+    if (s.color) return false;
+    if (s.t === 'box') return x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2];
+    if (s.t === 'cyl') return y > s.c[1] && y < s.c[1] + s.h && (x - s.c[0]) ** 2 + (z - s.c[2]) ** 2 < s.r ** 2;
+    const [along, a, b] = { x: [x, z, y], y: [y, x, z], z: [z, x, y] }[s.axis];
+    return along > s.from && along < s.to && inPolygon(a, b, s.pts);
+  });
 }
 
 /** World boxes of a placed piece's solids (studs left out: they plug into other pieces). */

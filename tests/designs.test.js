@@ -86,3 +86,20 @@ test('piece turns: a quarter turn about x points the studs to the front', async 
   assert.equal(studs.length, 16);
   for (const s of studs) assert.deepEqual(s.dir.map((v) => Math.round(v) + 0), [0, 0, 1]);
 });
+
+test('pieces whose boxes overlap but whose shapes only meet at a cut corner are fine', async () => {
+  const { checkPartsDesign } = await import('../src/designs/partsModel.js');
+  const { pieceContains } = await import('../src/designs/parts.js');
+  const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [1, 0, 0] };
+  // A brick tucked under the face's cut-off corner: the boxes overlap, the shapes do not.
+  const corner = { id: 'corner', type: 'brick', params: { w: 1, d: 1 }, color: 'tan', at: [0.7, -0.9, 1.4] };
+  const design = { parts: [face, corner], steps: [{ build: 1, add: ['face', 'corner'] }] };
+  assert.ok(!checkPartsDesign(design).some((p) => p.startsWith('overlap')));
+  // Moved into the plate itself, it does overlap.
+  const inside = { ...corner, at: [1.5, -0.9, 0.2] };
+  assert.ok(checkPartsDesign({ parts: [face, inside], steps: design.steps }).some((p) => p.startsWith('overlap')));
+  // A quarter turn is undone correctly when looking inside a piece.
+  const turned = { ...face, rot: [1, 0, 0], at: [1, 0, 0] };
+  assert.ok(pieceContains(turned, [3, 1.5, 0.2]));
+  assert.ok(!pieceContains(turned, [1.2, 0.1, 0.2]));
+});
