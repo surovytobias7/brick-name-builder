@@ -56,17 +56,18 @@ test('every booklet step only adds bricks that hold on to what is built', async 
   }
 });
 
-test('the reindeer: 33 pieces, nothing overlaps, every step adds new pieces, each sub-build holds together', async () => {
+test('the reindeer: nothing overlaps, every step adds new pieces, each sub-build holds together', async () => {
   const { REINDEER } = await import('../src/designs/reindeer.js');
   const { checkPartsDesign, partsDesignModel } = await import('../src/designs/partsModel.js');
   assert.deepEqual(checkPartsDesign(REINDEER), []);
   const m = partsDesignModel(REINDEER);
-  assert.equal(m.totalPieces, 33);
-  assert.equal(m.inventory.reduce((n, i) => n + i.count, 0), 33);
-  assert.equal(m.steps.reduce((n, s) => n + s.current.length, 0), 33);
+  const n = REINDEER.parts.length;
+  assert.equal(m.totalPieces, n);
+  assert.equal(m.inventory.reduce((n, i) => n + i.count, 0), n);
+  assert.equal(m.steps.reduce((n, s) => n + s.current.length, 0), n);
   // The last step joins the head to the body and shows everything.
   assert.equal(m.steps.at(-1).current.length, 0);
-  assert.equal(m.steps.at(-1).done.length, 33);
+  assert.equal(m.steps.at(-1).done.length, n);
   for (const s of m.steps.slice(0, -1)) assert.ok(s.current.length > 0);
 });
 

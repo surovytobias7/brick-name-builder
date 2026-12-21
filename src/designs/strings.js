@@ -77,8 +77,8 @@ export const DS = {
   sheetTitle: 'Plánik na jeden papier A4',
   sheetHint: 'Celý návod na jednom papieri. Tlač na skutočnú veľkosť (100 %).',
   sheetButton: 'Všetky kroky na 1 strane A4 🖨️',
-  zineButton: 'Skladačka: malá knižka z 1 A4 ✂️',
-  zineHint: 'Vytlač na šírku. Prelož papier napoly pozdĺž (obrázkami von), rozstrihni červenú čiaru v strede, roztvor ho do kríža a zlož do knižky s 8 stranami.',
+  zineButton: 'Skladačka: knižočka z 1 A4, bez strihania 📖',
+  zineHint: 'Vytlač na šírku. Papier prelož po prerušovaných čiarach ako harmoniku (raz dozadu, raz dopredu) – vznikne malá knižočka s obalom navrchu, ktorá sa dá rozložiť a čítať zľava doprava.',
   sheetBusy: 'Pripravujem plánik…',
   sheetError: 'Plánik sa nepodarilo vytvoriť. Skús to znova.',
   sheetTexts: {
@@ -87,8 +87,7 @@ export const DS = {
     pieces: (n) => `${n} ${piecesWord(n)}`,
     steps: (n) => `${n} ${stepsWord(n)}`,
     sheetFooter: 'Brick Name Builder · tlač na skutočnú veľkosť (100 %)',
-    zineHowTo: 'Ako zložiť: prelož napoly pozdĺž, rozstrihni červenú čiaru, roztvor do kríža a zlož do knižky.',
-    cutHere: 'strihaj tu',
+    foldHere: 'prelož'
   },
   printShort: 'Na tlač (A5) 🖨️',
   printLabel: 'Stiahnuť na tlač: 2 strany A5 na A4 🖨️',

@@ -46,7 +46,7 @@ export function partsDesignModel(design) {
     const current = s.add.map((id) => byId.get(id));
     const done = s.build === lastBuild && !current.length ? pieces : [...(doneByBuild.get(s.build) ?? []), ...current];
     doneByBuild.set(s.build, done);
-    steps.push({ build: s.build, plate: s.build === lastBuild && !current.length ? steps[steps.length - 1]?.plate ?? 0 : builds.indexOf(s.build), current, done });
+    steps.push({ build: s.build, view: s.view ?? null, plate: s.build === lastBuild && !current.length ? steps[steps.length - 1]?.plate ?? 0 : builds.indexOf(s.build), current, done });
   }
   for (const s of steps) s.frame = s.build === lastBuild && !s.current.length ? pieces : doneByBuild.get(s.build);
 
@@ -126,8 +126,29 @@ export function checkPartsDesign(design) {
     if (n !== 1) problems.push(`${p.id} is added ${n} times`);
   }
   for (const id of added) if (!boxes.has(id)) problems.push(`unknown piece ${id}`);
-  // Each sub-build, once finished, is one piece; so is the whole model.
   const touching = (a, b) => boxes.get(a).some((x) => boxes.get(b).some((y) => touch(x, y)));
+  // After every step, each piece built so far must hold on (through the pieces it touches)
+  // to the bottom of its sub-build: nothing may hang in the air waiting for a later step.
+  const bottom = (id) => Math.min(...boxes.get(id).map((b) => b.min[1]));
+  const doneSoFar = new Map();
+  design.steps.forEach((s, i) => {
+    const ids = [...(doneSoFar.get(s.build) ?? []), ...s.add.filter((id) => boxes.has(id))];
+    doneSoFar.set(s.build, ids);
+    if (!ids.length) return;
+    const low = Math.min(...ids.map(bottom));
+    const reached = new Set(ids.filter((id) => bottom(id) <= low + EPS));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const id of ids) {
+        if (!reached.has(id) && [...reached].some((q) => touching(id, q))) {
+          reached.add(id);
+          grew = true;
+        }
+      }
+    }
+    for (const id of ids) if (!reached.has(id)) problems.push(`step ${i + 1}: ${id} hangs in the air`);
+  });
+  // Each sub-build, once finished, is one piece; so is the whole model.
   const groups = [...new Set(design.steps.map((s) => s.build))].map((b) => design.steps.filter((s) => s.build === b).flatMap((s) => s.add));
   for (const ids of [...groups.filter((g) => g.length), design.parts.map((p) => p.id)]) {
     const reached = new Set([ids[0]]);

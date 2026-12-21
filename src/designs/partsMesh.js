@@ -31,14 +31,20 @@ function solidGeometry(s) {
       g.translate(s.to, 0, 0);
     }
   }
+  g.userData.shared = true; // kept for every view and render: a view must not dispose it
   geoCache.set(key, g);
   return g;
 }
 
 const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 20).translate(0, STUD_H / 2, 0);
+studGeo.userData.shared = true;
 
 function edgesOf(geometry) {
-  if (!edgeCache.has(geometry)) edgeCache.set(geometry, new THREE.EdgesGeometry(geometry, 28));
+  if (!edgeCache.has(geometry)) {
+    const edges = new THREE.EdgesGeometry(geometry, 28);
+    edges.userData.shared = true;
+    edgeCache.set(geometry, edges);
+  }
   return edgeCache.get(geometry);
 }
 

@@ -242,8 +242,8 @@ function renderInto(doc, key, boxes, box, background, frame = null) {
 }
 
 /** Same for a model of special pieces: `parts` in the picture, framed on `frame`. */
-function renderPartsInto(doc, key, parts, box, background, frame = null) {
-  const img = cachedImage(key, () => ART.renderParts(parts, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame }));
+function renderPartsInto(doc, key, parts, box, background, frame = null, view = null) {
+  const img = cachedImage(key, () => ART.renderParts(parts, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame, view }));
   placeImage(doc, img, box);
 }
 
@@ -784,7 +784,7 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     const top = Math.max(calloutBottom, 34) + 4;
     const box = { x: 12, y: top, w: PAGE.w - 24, h: PAGE.h - top - 16 };
     if (ART) {
-      renderPartsInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, step.done, box, STEP_BG, step.frame);
+      renderPartsInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, step.done, box, STEP_BG, step.frame, step.view);
     } else {
       // Every step is framed on the finished baseplate, so the scale never jumps between pages.
       const frame = plateScene(model, step.plate, model.plates[step.plate].pieces);

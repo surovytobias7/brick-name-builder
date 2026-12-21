@@ -1,7 +1,7 @@
 // One-sheet building plans for the ready-made designs, as a PDF of a single A4 page:
 //   'sheet'  every step on one A4 portrait page, in a grid, with the parts list on top;
-//   'zine'   an A4 landscape page that folds into a little 8-page booklet (fold in half,
-//            cut the middle, fold up): cover, parts, the steps, the finished model.
+//   'zine'   an A4 landscape page in four tall pages that folds zigzag (no cutting) into
+//            a little booklet: cover and parts, the steps, the finished model.
 // Pages are drawn on a canvas (renders, texts and all) and placed as one image.
 // Browser only; loaded on demand.
 import { jsPDF } from 'jspdf';
@@ -38,7 +38,7 @@ async function artFor(model) {
     const art = await import('../designs/partsArt.js');
     return {
       steps: model.steps,
-      step: (step, w, h) => art.renderParts(step.done, { width: w, height: h, pad: mm(1.5), frame: step.frame }),
+      step: (step, w, h) => art.renderParts(step.done, { width: w, height: h, pad: mm(1.5), frame: step.frame, view: step.view }),
       final: (w, h) => art.renderParts(model.parts, { width: w, height: h, pad: mm(1.5) }),
       icon: (item, perStud) => art.renderPartIcon(item, perStud * 1.5),
     };
@@ -237,112 +237,58 @@ function drawSheet(art, iconsFor, model, texts) {
   return { canvas, w: W, h: H };
 }
 
-/** Split `n` steps over `panels` pages as evenly as possible, earlier pages taking the extra. */
-function spread(n, panels) {
-  const out = [];
-  let start = 0;
-  for (let p = 0; p < panels; p++) {
-    const size = Math.floor(n / panels) + (p < n % panels ? 1 : 0);
-    out.push([start, start + size]);
-    start += size;
-  }
-  return out;
-}
-
-/** The folding booklet: eight A7 pages on one A4 landscape sheet. */
-function drawZine(art, iconsFor, model, texts) {
+/**
+ * The folding booklet: an A4 landscape sheet in four tall pages side by side, folded
+ * zigzag like an accordion along the dashed lines (no cutting). Folded up, the cover is
+ * on top; unfolded, the whole plan reads left to right. Page 1: cover and parts, then
+ * the steps, the finished model in the last place.
+ */
+function drawLeporello(art, iconsFor, model, texts) {
   const W = 297;
   const H = 210;
   const pw = W / 4;
-  const ph = H / 2;
   const { canvas, ctx } = newCanvas(W, H);
   const steps = art.steps;
   const bags = bagNumbers(steps);
-  const chunks = spread(steps.length, 5);
-  const P = 5; // margin inside each page (also keeps clear of the printer's edge)
+  const P = 6; // margin inside each page (also keeps clear of the printer's edge)
 
-  const page = (draw) => {
-    const p = newCanvas(pw, ph);
-    draw(p.ctx);
-    return p.canvas;
-  };
-  const title = (c, str, y, size) => {
-    c.fillStyle = INK;
-    c.textBaseline = 'top';
-    fitText(c, str, mm(P), mm(y), mm(pw - P * 2), mm(size));
-  };
-  const pageNo = (c, n) => {
-    c.fillStyle = MUTED;
-    c.font = `600 ${mm(2.6)}px ${BODY}`;
-    c.textAlign = 'center';
-    c.textBaseline = 'alphabetic';
-    c.fillText(String(n), mm(pw / 2), mm(ph - 2.5));
-    c.textAlign = 'left';
-  };
+  // Page 1: cover with the model, then the parts list.
+  ctx.fillStyle = VIOLET;
+  ctx.fillRect(0, 0, mm(pw), mm(3));
+  ctx.fillStyle = INK;
+  ctx.textBaseline = 'top';
+  fitText(ctx, model.label, mm(P), mm(P + 2), mm(pw - P * 2), mm(10));
+  ctx.font = `600 ${mm(3.2)}px ${BODY}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText(`${texts.pieces(model.totalPieces)} · ${texts.steps(steps.length)}`, mm(P), mm(P + 14));
+  ctx.drawImage(art.final(mm(pw - P * 2), mm(78)), mm(P), mm(P + 20));
+  ctx.fillStyle = INK;
+  ctx.font = `700 ${mm(3.4)}px ${DISPLAY}`;
+  ctx.fillText(texts.partsTitle, mm(P), mm(P + 101));
+  partsBox(ctx, iconsFor(null), mm(P), mm(P + 107), mm(pw - P * 2), mm(H - P * 2 - 110), { label: mm(3) });
 
-  const pages = {};
-  pages[1] = page((c) => {
-    c.fillStyle = VIOLET;
-    c.fillRect(0, 0, mm(pw), mm(3));
-    title(c, model.label, P + 2, 10);
-    c.font = `600 ${mm(3.4)}px ${BODY}`;
-    c.fillStyle = MUTED;
-    c.fillText(`${texts.pieces(model.totalPieces)} · ${texts.steps(steps.length)}`, mm(P), mm(P + 15));
-    c.drawImage(art.final(mm(pw - P * 2), mm(ph - P * 2 - 30)), mm(P), mm(P + 22));
-  });
-  pages[2] = page((c) => {
-    title(c, texts.partsTitle, P, 5);
-    partsBox(c, iconsFor(null), mm(P), mm(P + 8), mm(pw - P * 2), mm(ph - P * 2 - 14), { label: mm(3) });
-    pageNo(c, 2);
-  });
-  chunks.forEach(([a, b], k) => {
-    const n = k + 3;
-    pages[n] = page((c) => {
-      const count = b - a;
-      const gap = 2.5;
-      const sh = (ph - P * 2 - 4 - gap * (count - 1)) / Math.max(count, 1);
-      for (let i = a; i < b; i++) {
-        const y = P + (i - a) * (sh + gap);
-        drawStep(c, art, iconsFor, steps[i], i + 1, bags[i], mm(P - 1.5), mm(y), mm(pw - P * 2 + 3), mm(sh));
-      }
-      pageNo(c, n);
-    });
-  });
-  pages[8] = page((c) => {
-    c.fillStyle = '#fff6d6';
-    c.fillRect(0, 0, mm(pw), mm(ph));
-    title(c, texts.done, P, 8);
-    c.drawImage(art.final(mm(pw - P * 2), mm(ph - P * 2 - 34)), mm(P), mm(P + 12));
-    c.fillStyle = MUTED;
-    c.font = `400 ${mm(2.5)}px ${BODY}`;
-    c.textBaseline = 'top';
-    const words = texts.zineHowTo.split(' ');
-    let line = '';
-    let y = ph - P - 18;
-    for (const word of words) {
-      const next = line ? `${line} ${word}` : word;
-      if (c.measureText(next).width > mm(pw - P * 2)) {
-        c.fillText(line, mm(P), mm(y));
-        y += 3.3;
-        line = word;
-      } else line = next;
+  // Pages 2–4: the steps in reading order, the finished model last.
+  const cells = steps.length + 1;
+  const perPage = Math.ceil(cells / 3);
+  const gap = 2.5;
+  const ch = (H - P * 2 - gap * (perPage - 1)) / perPage;
+  for (let i = 0; i < cells; i++) {
+    const x = pw * (1 + Math.floor(i / perPage)) + P - 1.5;
+    const y = P + (i % perPage) * (ch + gap);
+    const w = pw - P * 2 + 3;
+    if (i < steps.length) {
+      drawStep(ctx, art, iconsFor, steps[i], i + 1, bags[i], mm(x), mm(y), mm(w), mm(ch));
+    } else {
+      roundRect(ctx, mm(x), mm(y), mm(w), mm(ch), mm(2), '#fff6d6', '#e6c35c');
+      ctx.fillStyle = INK;
+      ctx.font = `700 ${mm(4.6)}px ${DISPLAY}`;
+      ctx.textBaseline = 'top';
+      ctx.fillText(texts.done, mm(x + 2), mm(y + 1.6));
+      ctx.drawImage(art.final(mm(w - 4), mm(ch - 10)), mm(x + 2), mm(y + 8));
     }
-    if (line) c.fillText(line, mm(P), mm(y));
-  });
+  }
 
-  // Standard one-sheet booklet imposition: the top row is upside down.
-  const top = [6, 5, 4, 3];
-  const bottom = [7, 8, 1, 2];
-  top.forEach((n, i) => {
-    ctx.save();
-    ctx.translate(mm(pw * (i + 1)), mm(ph));
-    ctx.rotate(Math.PI);
-    ctx.drawImage(pages[n], 0, 0);
-    ctx.restore();
-  });
-  bottom.forEach((n, i) => ctx.drawImage(pages[n], mm(pw * i), mm(ph)));
-
-  // Fold lines (dashed) and the one cut, along the middle of the centre two pages.
+  // Fold lines between the pages, with a small hint at the top of each.
   ctx.strokeStyle = '#aab3bd';
   ctx.lineWidth = mm(0.25);
   ctx.setLineDash([mm(2), mm(2)]);
@@ -351,29 +297,27 @@ function drawZine(art, iconsFor, model, texts) {
     ctx.moveTo(mm(pw * i), 0);
     ctx.lineTo(mm(pw * i), mm(H));
   }
-  ctx.moveTo(0, mm(ph));
-  ctx.lineTo(mm(pw), mm(ph));
-  ctx.moveTo(mm(pw * 3), mm(ph));
-  ctx.lineTo(mm(W), mm(ph));
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = '#d0342c';
-  ctx.lineWidth = mm(0.45);
-  ctx.beginPath();
-  ctx.moveTo(mm(pw), mm(ph));
-  ctx.lineTo(mm(pw * 3), mm(ph));
-  ctx.stroke();
-  ctx.fillStyle = '#d0342c';
-  ctx.font = `700 ${mm(2.6)}px ${BODY}`;
-  ctx.textBaseline = 'bottom';
-  ctx.fillText(`✂ ${texts.cutHere}`, mm(pw + 2), mm(ph - 0.6));
+  ctx.fillStyle = '#8a95a1';
+  ctx.font = `600 ${mm(2.2)}px ${BODY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const label = ctx.measureText(texts.foldHere).width + mm(2);
+  for (let i = 1; i < 4; i++) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(mm(pw * i) - label / 2, mm(0.6), label, mm(3.2));
+    ctx.fillStyle = '#8a95a1';
+    ctx.fillText(texts.foldHere, mm(pw * i), mm(1.2));
+  }
+  ctx.textAlign = 'left';
   return { canvas, w: W, h: H };
 }
 
 /**
  * Build the one-page plan. `layout`: 'sheet' (all steps on one A4 page) or 'zine' (an A4
- * sheet that folds into a small booklet). `texts`: { partsTitle, done, pieces(n), steps(n),
- * sheetFooter, zineHowTo, cutHere }.
+ * sheet that folds zigzag into a small booklet). `texts`: { partsTitle, done, pieces(n), steps(n),
+ * sheetFooter, foldHere }.
  */
 export async function buildSheetPdf(model, layout, texts) {
   const page = await renderSheet(model, layout, texts);
@@ -397,7 +341,7 @@ export async function renderSheet(model, layout, texts) {
     const items = pieces ? countPieces(pieces) : model.inventory;
     return items.map((item) => ({ canvas: icon(item), count: item.count }));
   };
-  return layout === 'zine' ? drawZine(art, iconsFor, model, texts) : drawSheet(art, iconsFor, model, texts);
+  return layout === 'zine' ? drawLeporello(art, iconsFor, model, texts) : drawSheet(art, iconsFor, model, texts);
 }
 
 export function sheetFileName(model, layout) {

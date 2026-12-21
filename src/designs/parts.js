@@ -131,17 +131,17 @@ export const PART_TYPES = {
   },
   bracket: {
     name: () => 'rohová spojka 1×2 – 2×2',
-    part: () => '44728',
-    // A 1x2 plate (studs up) with a 2x2 plate standing at its front edge, studs to the front.
+    part: () => '99207',
+    // A 1x2 plate (studs up) with a 2x2 plate rising from its front edge, studs to the front.
     shape: () => ({
-      size: [2, 2, 1 + PLATE_H],
+      size: [2, 2, 1.2],
       solids: [
         { t: 'box', min: [0, 0, 0], max: [2, PLATE_H, 1] },
-        { t: 'box', min: [0, 0, 1], max: [2, 2, 1 + PLATE_H] },
+        { t: 'box', min: [0, 0, 0.8], max: [2, 2, 1.2] },
       ],
       studs: [
         ...studGrid(2, 1, PLATE_H),
-        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1 + PLATE_H], dir: 'z' })),
+        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1.2], dir: 'z' })),
       ],
     }),
   },
@@ -150,9 +150,18 @@ export const PART_TYPES = {
     part: () => '15573',
     shape: () => ({ size: [2, PLATE_H, 1], solids: [box(2, PLATE_H, 1)], studs: [{ c: [1, PLATE_H, 0.5], dir: 'y' }] }),
   },
+  muzzle: {
+    name: () => 'polkruhová platnička 1×2 s výstupkom v strede',
+    part: () => '',
+    // Flat along the back (local z = 0), a half circle towards the front; one stud in the middle.
+    shape: () => {
+      const pts = [[0, 0], [2, 0], ...arc(1, 0, 1, 0, Math.PI).slice(1, -1)];
+      return { size: [2, PLATE_H, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs: [{ c: [1, PLATE_H, 0.45], dir: 'y' }] };
+    },
+  },
   roundCorner: {
     name: () => 'rohová platnička 2×2 zaoblená',
-    part: () => '',
+    part: () => '79491',
     // An L of three studs with its elbow rounded; `missing`: the cell [mx, mz] left out.
     shape: ({ missing }) => {
       const base = [[1, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2], ...arc(1, 1, 1, Math.PI, Math.PI * 1.5).slice(0, -1)];

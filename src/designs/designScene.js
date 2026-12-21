@@ -51,6 +51,7 @@ export function createDesignScene(host) {
     return mats.get(hex);
   };
 
+  const shadowMat = new THREE.ShadowMaterial({ opacity: 0.22 });
   let group = null;
   let frame = 0;
   let framing = null;
@@ -172,7 +173,7 @@ export function createDesignScene(host) {
     for (const p of model.parts) inner.add(pieceObject(p, mat, { shadows: true }));
     g.add(inner);
     const span = Math.max(max[0] - min[0], max[2] - min[2]) * 3 + 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), shadowMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     g.add(ground);
@@ -276,7 +277,7 @@ export function createDesignScene(host) {
   function dispose(g) {
     g?.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose();
+      if (o.geometry && !o.geometry.userData.shared && !Object.values(geo).includes(o.geometry)) o.geometry.dispose();
     });
   }
 
@@ -323,6 +324,7 @@ export function createDesignScene(host) {
       dispose(group);
       Object.values(geo).forEach((x) => x.dispose());
       mats.forEach((m) => m.dispose());
+      shadowMat.dispose();
       sun.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();
