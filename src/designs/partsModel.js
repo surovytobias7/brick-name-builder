@@ -1,7 +1,7 @@
 // Turns a model made of special pieces (reindeer.js) into the model shape the designs
 // tab, the booklet and the one-sheet plans use, and checks that it can be built.
 import { STUD_CM } from '../lib/layout.js';
-import { PART_TYPES, containsTest, partKey, placement, solidBoxes } from './parts.js';
+import { PART_TYPES, containsTest, partKey, placement, solidBoxes, worldStuds } from './parts.js';
 import { DS } from './strings.js';
 
 /** Piece kinds by key (type + parameters), so a parts list entry can be drawn again. */
@@ -127,11 +127,10 @@ function shapesOverlap(inA, inB, x, y) {
   }
   return false;
 }
-const touch = (a, b) => [0, 1, 2].every((i) => a.min[i] <= b.max[i] + EPS && b.min[i] <= a.max[i] + EPS);
 
 /**
  * Problems that would stop the model from being built: pieces that overlap, steps that
- * add a piece twice or forget one, and pieces that touch nothing built before them.
+ * add a piece twice or forget one, and pieces not clipped onto anything built before them.
  */
 export function checkPartsDesign(design) {
   const problems = [];
@@ -151,8 +150,12 @@ export function checkPartsDesign(design) {
   for (const id of added) if (!boxes.has(id)) problems.push(`unknown piece ${id}`);
   // Unknown pieces are reported above; the connection checks below leave them out.
   const known = (s) => s.add.filter((id) => boxes.has(id));
-  const touching = (a, b) => boxes.get(a).some((x) => boxes.get(b).some((y) => touch(x, y)));
-  // After every step, each piece built so far must hold on (through the pieces it touches)
+  // Two pieces hold together when a stud of one goes into the other, seated flush: right
+  // past the stud's base, in the direction it points, is inside the other piece.
+  const studs = new Map(design.parts.map((p) => [p.id, worldStuds(p)]));
+  const clips = (a, b) => studs.get(a).some((st) => inside.get(b)(st.c.map((v, i) => v + st.dir[i] * 0.05)));
+  const touching = (a, b) => clips(a, b) || clips(b, a);
+  // After every step, each piece built so far must hold on (through the pieces it clips to)
   // to the bottom of its sub-build: nothing may hang in the air waiting for a later step.
   const bottom = (id) => Math.min(...boxes.get(id).map((b) => b.min[1]));
   const doneSoFar = new Map();

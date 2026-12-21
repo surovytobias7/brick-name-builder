@@ -116,6 +116,16 @@ test('overlaps along a cut edge: hairlines are the normal fit, a real overlap is
   assert.ok(overlaps([-0.75, 0, 0]));
 });
 
+test('a piece only touching another, not clipped onto its studs, is reported', async () => {
+  const { checkPartsDesign } = await import('../src/designs/partsModel.js');
+  const { REINDEER } = await import('../src/designs/reindeer.js');
+  // The back antler and its star moved a tenth of a stud backwards: its stud no longer
+  // reaches into the front antler, although their boxes still touch.
+  const back = (p) => (['antlerBackL', 'starL1'].includes(p.id) ? { ...p, at: [p.at[0], p.at[1], p.at[2] - 0.1] } : p);
+  const problems = checkPartsDesign({ ...REINDEER, parts: REINDEER.parts.map(back) });
+  assert.ok(problems.some((p) => p.includes('antlerBackL')), problems.join('; '));
+});
+
 test('a step naming an unknown piece is reported, not a crash', async () => {
   const { checkPartsDesign } = await import('../src/designs/partsModel.js');
   const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [0, 0, 0] };

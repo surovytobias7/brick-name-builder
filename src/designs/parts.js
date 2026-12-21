@@ -160,18 +160,16 @@ export const PART_TYPES = {
   curvedBrick: {
     name: () => 'zahnutá kocka 3×1 s vykrojením',
     part: () => '70681',
-    // 3 long (x), 1 wide (z): a brick-tall 1x1 end with a stud, then a hollow curve down to a
-    // thin tip, its underside cut in an arch under the tall end. `high`: the tall end ('left' | 'right').
+    // 3 long (x), 1 wide (z): a 1x1 end with a stud, its top a brick above the bottom, then a
+    // hollow curve down to a thin tip. Under the tall end the stud holder is raised by a plate,
+    // so the tall end sits on a plate while the rest reaches down beside it (LDraw 70681).
+    // `high`: the tall end ('left' | 'right').
     shape: ({ high }) => {
       const curve = Array.from({ length: 17 }, (_, i) => {
         const t = i / 16;
         return [1 + 2 * t, 0.3 + 0.9 * (1 - t) ** 2];
       });
-      const arch = Array.from({ length: 9 }, (_, i) => {
-        const a = Math.PI - (i / 8) * Math.PI;
-        return [0.5 + 0.35 * Math.cos(a), 0.3 * Math.sin(a)];
-      });
-      let pts = [[0, 0], [0.15, 0], ...arch.slice(1, -1), [0.85, 0], [3, 0], ...[...curve].reverse(), [0, BRICK_H]];
+      let pts = [[0, PLATE_H], [1, PLATE_H], [1, 0], [3, 0], ...[...curve].reverse(), [0, BRICK_H]];
       let stud = 0.5;
       if (high === 'right') {
         pts = pts.map(([x, y]) => [3 - x, y]).reverse();
@@ -183,19 +181,23 @@ export const PART_TYPES = {
   bracket: {
     name: () => 'rohová spojka 1×2 – 2×2',
     part: () => '99207',
-    // A 1x2 plate (studs up) with a 2x2 plate rising in front of its front edge, studs to
-    // the front (as in LDraw: the upright's back face is flush with the plate's front edge).
-    shape: () => ({
-      size: [2, 2, 1 + PLATE_H],
-      solids: [
-        { t: 'box', min: [0, 0, 0], max: [2, PLATE_H, 1] },
-        { t: 'box', min: [0, 0, 1], max: [2, 2, 1 + PLATE_H] },
-      ],
-      studs: [
-        ...studGrid(2, 1, PLATE_H),
-        ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1 + PLATE_H], dir: 'z' })),
-      ],
-    }),
+    // A 1x2 plate (studs up) with a thin 2x2 upright in front of its front edge, studs to the
+    // front (as in LDraw: the upright's back is flush with the plate's front edge, its studs
+    // start a fifth of a stud further on).
+    shape: () => {
+      const T = 0.2;
+      return {
+        size: [2, 2, 1 + T],
+        solids: [
+          { t: 'box', min: [0, 0, 0], max: [2, PLATE_H, 1] },
+          { t: 'box', min: [0, 0, 1], max: [2, 2, 1 + T] },
+        ],
+        studs: [
+          ...studGrid(2, 1, PLATE_H),
+          ...[[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]].map(([x, y]) => ({ c: [x, y, 1 + T], dir: 'z' })),
+        ],
+      };
+    },
   },
   jumper: {
     name: () => 'posunovacia platnička 1×2',
@@ -214,11 +216,16 @@ export const PART_TYPES = {
   roundCorner: {
     name: () => 'rohová platnička 2×2 zaoblená',
     part: () => '79491',
-    // An L of three studs with its elbow rounded; `missing`: the cell [mx, mz] left out.
+    // An L of three cells with its elbow rounded and a stud on each arm, none on the elbow
+    // (LDraw 79491); `missing`: the cell [mx, mz] left out, the elbow is the opposite one.
     shape: ({ missing }) => {
       const base = [[1, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2], ...arc(1, 1, 1, Math.PI, Math.PI * 1.5).slice(0, -1)];
       const pts = mirror(base, 2, missing.map((v) => 1 - v));
-      const studs = studGrid(2, 2, PLATE_H).filter((s) => !(Math.floor(s.c[0]) === missing[0] && Math.floor(s.c[2]) === missing[1]));
+      const cell = (s) => [Math.floor(s.c[0]), Math.floor(s.c[2])];
+      const studs = studGrid(2, 2, PLATE_H).filter((s) => {
+        const [x, z] = cell(s);
+        return (x === missing[0]) !== (z === missing[1]);
+      });
       return { size: [2, PLATE_H, 2], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs };
     },
   },
