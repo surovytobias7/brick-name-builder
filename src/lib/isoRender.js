@@ -410,9 +410,19 @@ const BASE_LAYER_MAX = 6;
  * Render boxes into a new canvas. Either fit into {width,height} or use a fixed
  * pixel-per-stud `scale` (canvas then sized to the content). `frame` (optional)
  * is the set of boxes used for framing, so a sequence of steps keeps one scale.
+ * `overlay` (optional) is drawn on top of everything: { points: [[x, y, d], …] world points
+ * that must stay inside the picture, draw(ctx, { S, scale, line }) } where S(x, y, d) gives
+ * canvas pixels.
  */
-export function renderBoxes(boxes, { width, height, scale, pad = 12, background = null, lineScale = 1, frame = null } = {}) {
+export function renderBoxes(boxes, { width, height, scale, pad = 12, background = null, lineScale = 1, frame = null, overlay = null } = {}) {
   const bounds = sceneBounds(frame ?? boxes);
+  for (const [x, y, d] of overlay?.points ?? []) {
+    const [sx, sy] = project(x, y, d);
+    bounds.minX = Math.min(bounds.minX, sx);
+    bounds.maxX = Math.max(bounds.maxX, sx);
+    bounds.minY = Math.min(bounds.minY, sy);
+    bounds.maxY = Math.max(bounds.maxY, sy);
+  }
   const bw = bounds.maxX - bounds.minX;
   const bh = bounds.maxY - bounds.minY;
   const s = scale ?? Math.min((width - pad * 2) / bw, (height - pad * 2) / bh);
@@ -451,6 +461,14 @@ export function renderBoxes(boxes, { width, height, scale, pad = 12, background 
     ctx.fillRect(0, 0, cw, ch);
   }
   for (const b of sortBoxes(pieces)) drawBox(ctx, b, s, ox, oy, line);
+  overlay?.draw(ctx, {
+    S: (x, y, d) => {
+      const [sx, sy] = project(x, y, d);
+      return [ox + sx * s, oy + sy * s];
+    },
+    scale: s,
+    line,
+  });
   return canvas;
 }
 
