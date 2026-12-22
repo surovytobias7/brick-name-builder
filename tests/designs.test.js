@@ -152,6 +152,7 @@ test('one-page plans use the booklet texts that fit on one page, defaults elsewh
   assert.deepEqual(onePageTexts(model, base, undefined), plain);
   assert.deepEqual(onePageTexts(model, base, EMPTY_CUSTOM), plain);
   const own = onePageTexts(model, base, { ...EMPTY_CUSTOM, coverTitle: ' Sob pre Žofku ', dedication: 'Všetko najlepšie', finalCaption: 'Je hotový', stepNotes: { 2: 'Pozor', 3: '  ' } });
+  assert.equal(onePageTexts(model, base, { ...EMPTY_CUSTOM, coverSubtitle: 'a\nb\n\nc' }).subtitle, 'a b c');
   assert.deepEqual(own, { ...plain, title: 'Sob pre Žofku', dedication: 'Všetko najlepšie', done: 'Je hotový', stepNotes: { 2: 'Pozor' } });
 });
 
@@ -162,4 +163,12 @@ test('texts wrap into lines that fit, long words and own line breaks included', 
   assert.deepEqual(wrap('a\nb', 9), ['a', 'b']);
   assert.deepEqual(wrap('ab nekonecneslovo x', 6), ['ab', 'nekone', 'cneslo', 'vo x']);
   for (const line of wrap('Spojku drž tak, aby výstupky mierili dopredu.', 12)) assert.ok(line.length <= 12, line);
+});
+
+test('a text too long for its line is cut with an ellipsis that still fits', async () => {
+  const { clipText } = await import('../src/lib/onePageTexts.js');
+  const len = (x) => x.length;
+  assert.equal(clipText('Hotovo!', 7, len), 'Hotovo!');
+  assert.equal(clipText('Hotovo, sobík', 7, len), 'Hotovo…');
+  assert.equal(clipText('dva', 3, len, true), 'dv…');
 });

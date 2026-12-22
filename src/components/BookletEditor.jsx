@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { buildInstructionsPdf, pdfFileName } from '../lib/instructionsPdf.js';
 import { openPdf, renderPage } from '../lib/pdfPreview.js';
 import { LIMITS, MAX_TIPS } from '../lib/customText.js';
@@ -85,6 +85,8 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
 export default function BookletEditor({ model, customApi, printLabel, moreDownloads = [], onClose }) {
   const { t } = useI18n();
   const { custom, set, setNoteEnabled, setTips, setStepNote, resetFields, clear } = customApi;
+  const customRef = useRef(custom);
+  customRef.current = custom;
   const [pages, setPages] = useState([]); // [{ meta, thumb }]
   const [selected, setSelected] = useState({ type: 'cover' });
   const selectedRef = useRef(selected);
@@ -198,11 +200,15 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
     };
   }, [onClose]);
 
+  /** Run `make(texts)` with the texts as they are now, including one still being typed. */
   const runDownload = async (make) => {
+    // A button can be pressed without the text field losing focus (screen readers, voice control).
+    const field = document.activeElement;
+    if (field?.matches('input, textarea')) flushSync(() => field.blur());
     setDownloading(true);
     setDownloadFailed(false);
     try {
-      await make();
+      await make(customRef.current);
     } catch (err) {
       console.error(err);
       setDownloadFailed(true);
@@ -213,8 +219,8 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
   // The preview uses low-resolution images; the download is built again at print quality.
   // `twoUp`: the print layout, two A5 pages on every A4 sheet.
   const download = (twoUp = false) =>
-    runDownload(async () => {
-      const doc = await buildInstructionsPdf(model, t, custom, { twoUp });
+    runDownload(async (texts) => {
+      const doc = await buildInstructionsPdf(model, t, texts, { twoUp });
       doc.save(pdfFileName(model, t, twoUp));
     });
 
@@ -338,7 +344,7 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
           </h2>
           <div className="editor__bar-actions">
             {moreDownloads.map((d) => (
-              <button key={d.id} type="button" className="button button--soft editor__download" title={d.title} disabled={downloading} onClick={() => runDownload(() => d.run(model, custom))}>
+              <button key={d.id} type="button" className="button button--soft editor__download" title={d.title} disabled={downloading} onClick={() => runDownload((texts) => d.run(model, texts))}>
                 {d.label}
               </button>
             ))}

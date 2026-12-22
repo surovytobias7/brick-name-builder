@@ -8,7 +8,7 @@ import { jsPDF } from 'jspdf';
 import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox, sceneBounds } from './isoRender.js';
 import { buildSteps } from './steps.js';
 import { COLOR_ORDER } from './layout.js';
-import { onePageTexts, wrapLines } from './onePageTexts.js';
+import { clipText, onePageTexts, wrapLines } from './onePageTexts.js';
 
 const PX = 6; // pixels per mm (about 150 dpi)
 const mm = (v) => Math.round(v * PX);
@@ -129,19 +129,22 @@ function partsBox(ctx, icons, x, y, maxW, maxH, { label = mm(3.2), dry = false }
   return best;
 }
 
-const NOTE_LINE = 1.25; // line height of a note, in font sizes
+const NOTE_LINE = 1.25; // line height of a user's text, in font sizes
 
-/** Break a user's note to fit `maxW` × `maxH`: the largest font that fits, cut short if even the smallest does not. */
-function fitNote(ctx, str, maxW, maxH) {
-  let size = mm(2.8);
+/**
+ * Break a user's text to fit `maxW` × `maxH`: the largest font (up to `size`) that fits,
+ * cut short if even the smallest does not. Leaves that font set.
+ */
+function fitNote(ctx, str, maxW, maxH, size = mm(2.8)) {
+  const measure = (s) => ctx.measureText(s).width;
   let lines;
   for (; ; size -= 1) {
     ctx.font = `600 ${size}px ${BODY}`;
-    lines = wrapLines(str, maxW, (s) => ctx.measureText(s).width);
+    lines = wrapLines(str, maxW, measure);
     if (lines.length * size * NOTE_LINE <= maxH || size <= mm(1.6)) break;
   }
   const room = Math.max(1, Math.floor(maxH / (size * NOTE_LINE)));
-  if (lines.length > room) lines = [...lines.slice(0, room - 1), `${lines[room - 1]}…`];
+  if (lines.length > room) lines = [...lines.slice(0, room - 1), clipText(lines[room - 1], maxW, measure, true)];
   return { size, lines, h: lines.length * size * NOTE_LINE };
 }
 
@@ -210,13 +213,13 @@ function inDisplayFont(ctx, str) {
   return Math.abs(width('monospace') - width('serif')) < 0.01;
 }
 
-/** Text that shrinks to fit `maxW`. Headings with letters the heading font lacks use the body font throughout. */
+/** Text that shrinks to fit `maxW`, cut short if it still does not. Headings with letters the heading font lacks use the body font throughout. */
 function fitText(ctx, str, x, y, maxW, size, weight = 700, family = DISPLAY) {
   if (family === DISPLAY && !inDisplayFont(ctx, str)) [weight, family] = [800, BODY];
   let s = size;
   ctx.font = `${weight} ${s}px ${family}`;
   while (s > 8 && ctx.measureText(str).width > maxW) ctx.font = `${weight} ${(s -= 2)}px ${family}`;
-  ctx.fillText(str, x, y);
+  ctx.fillText(clipText(str, maxW, (t) => ctx.measureText(t).width), x, y);
 }
 
 function newCanvas(wmm, hmm) {
@@ -329,17 +332,14 @@ function drawLeporello(art, iconsFor, model, texts) {
   ctx.font = `600 ${mm(3.2)}px ${BODY}`;
   ctx.fillStyle = MUTED;
   ctx.fillText(`${texts.pieces(model.totalPieces)} · ${texts.steps(steps.length)}`, mm(P), mm(P + 14));
-  // The user's own subtitle and dedication, if any; the picture gets the rest.
+  // The user's own subtitle and dedication, if any (up to 12 mm each); the picture gets the rest.
   let top = P + 20;
   for (const [str, color] of [[texts.subtitle, MUTED], [texts.dedication, VIOLET]]) {
     if (!str) continue;
-    ctx.font = `600 ${mm(3.2)}px ${BODY}`;
+    const text = fitNote(ctx, str, mm(pw - P * 2), mm(12), mm(3.2));
     ctx.fillStyle = color;
-    for (const line of wrapLines(str, mm(pw - P * 2), (s) => ctx.measureText(s).width)) {
-      ctx.fillText(line, mm(P), mm(top));
-      top += 4.2;
-    }
-    top += 1;
+    text.lines.forEach((line, i) => ctx.fillText(line, mm(P), mm(top) + i * text.size * NOTE_LINE));
+    top += text.h / PX + 1;
   }
   ctx.drawImage(art.final(mm(pw - P * 2), mm(P + 98 - top)), mm(P), mm(top));
   ctx.fillStyle = INK;

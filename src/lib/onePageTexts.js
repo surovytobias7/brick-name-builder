@@ -1,6 +1,8 @@
 // Texts of the one-page plans (sheetPdf.js): the user's booklet texts that have a place
 // on a single page. Plain functions, no browser needed.
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
+/** A text for one line: any line breaks become spaces. */
+const oneLine = (v) => str(v).replace(/\s+/g, ' ');
 
 /**
  * `base` (the plan's own texts) with the user's title, subtitle, dedication, captions and
@@ -12,11 +14,11 @@ export function onePageTexts(model, base, custom) {
   for (const [n, note] of Object.entries(c.stepNotes ?? {})) if (str(note)) stepNotes[n] = str(note);
   return {
     ...base,
-    title: str(c.coverTitle) || model.label,
-    subtitle: str(c.coverSubtitle),
-    dedication: str(c.dedication),
-    partsTitle: str(c.partsTitle) || base.partsTitle,
-    done: str(c.finalCaption) || base.done,
+    title: oneLine(c.coverTitle) || model.label,
+    subtitle: oneLine(c.coverSubtitle),
+    dedication: oneLine(c.dedication),
+    partsTitle: oneLine(c.partsTitle) || base.partsTitle,
+    done: oneLine(c.finalCaption) || base.done,
     stepNotes,
   };
 }
@@ -48,4 +50,12 @@ export function wrapLines(text, maxW, measure) {
     lines.push(line);
   }
   return lines;
+}
+
+/** `text`, or as much of it as fits `maxW` with an ellipsis (always added when `cut`). */
+export function clipText(text, maxW, measure, cut = false) {
+  if (!cut && measure(text) <= maxW) return text;
+  let chars = [...text];
+  while (chars.length && measure(`${chars.join('')}…`) > maxW) chars = chars.slice(0, -1);
+  return `${chars.join('').trimEnd()}…`;
 }
