@@ -124,7 +124,8 @@ export function useCustomText(storageKey = KEY) {
     /** Set a plain text field. */
     set: (field, value) => setCustom((c) => ({ ...c, [field]: cleanText(value, LIMITS[field]) })),
     setNoteEnabled: (on) => setCustom((c) => ({ ...c, noteEnabled: on, ...(on ? {} : { note: '', noteTitle: '' }) })),
-    setTips: (tips) => setCustom((c) => ({ ...c, tips: tips === null ? null : tips.slice(0, MAX_TIPS).map((x) => cleanText(x, LIMITS.tip)) })),
+    /** `edit` gets the user's own list (null = the default tips) and returns the new one. */
+    editTips: (edit) => setCustom((c) => ({ ...c, tips: edit(c.tips).slice(0, MAX_TIPS).map((x) => cleanText(x, LIMITS.tip)) })),
     setStepNote: (step, value) =>
       setCustom((c) => {
         const stepNotes = { ...c.stepNotes };
