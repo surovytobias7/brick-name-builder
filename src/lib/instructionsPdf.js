@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 import { COLOR_ORDER } from './layout.js';
 import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox } from './isoRender.js';
 import { buildSteps } from './steps.js';
+import { startsPlate, stepScene, turnsModel } from './stepArt.js';
 
 const PAGE = { w: 297, h: 210 }; // A4 landscape, mm
 const STEP_BG = '#d6e4f1'; // pale blue step pages
@@ -17,6 +18,7 @@ const BRAND_ORANGE = '#ff8a3d';
 const COVER_ART = { x: 62, y: 44, w: PAGE.w - 66, h: PAGE.h - 48 }; // mm, where the model goes
 const BOX_DARK = '#101820';
 const MEGO_RED = '#e3000b';
+const HINT_INK = '#4a5a6a';
 // Print render resolution: 6 px/mm ≈ 150 dpi, sharp on A4 and much smaller files than 200 dpi.
 const PX_PER_MM = 6;
 /** JPEG quality for the step renders (flat colours + outlines compress well). */
@@ -197,10 +199,6 @@ function drawBag(doc, n, x, y) {
   doc.text(String(n), x + 10, y + 20.5, { align: 'center' });
 }
 
-function plateScene(model, pi, pieces) {
-  return [...baseplateBoxes(model.plates[pi]), ...piecesToBoxes(pieces, model.bp.h)];
-}
-
 function fullScene(model) {
   return model.plates.flatMap((plate, pi) => {
     const ox = model.plates.slice(0, pi).reduce((n, p) => n + p.w + PLATE_GAP, 0);
@@ -234,16 +232,16 @@ function placeImage(doc, img, box) {
   doc.addImage(img.data, 'JPEG', box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h, undefined, 'FAST');
 }
 
-function renderInto(doc, key, boxes, box, background, frame = null) {
+function renderInto(doc, key, boxes, box, background, frame = null, overlay = null) {
   const img = cachedImage(key, () =>
-    renderBoxes(boxes, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame }),
+    renderBoxes(boxes, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame, overlay }),
   );
   placeImage(doc, img, box);
 }
 
 /** Same for a model of special pieces: `parts` in the picture, framed on `frame`. */
-function renderPartsInto(doc, key, parts, box, background, frame = null, view = null) {
-  const img = cachedImage(key, () => ART.renderParts(parts, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame, view }));
+function renderPartsInto(doc, key, parts, box, background, { frame = null, view = null, highlight = null } = {}) {
+  const img = cachedImage(key, () => ART.renderParts(parts, { width: Math.round(box.w * PX), height: Math.round(box.h * PX), pad: 10, background, frame, view, highlight }));
   placeImage(doc, img, box);
 }
 
@@ -510,6 +508,28 @@ function drawStepNote(doc, note) {
   doc.rect(12, y + 2.5, 1.6, h - 5, 'F');
   text(doc, INK);
   lines.forEach((l, i) => doc.text(l, 20, y + 7.6 + i * 5.6));
+}
+
+/** One line at the bottom of a step page, e.g. what the arrows with numbers mean. */
+function drawHint(doc, hint) {
+  doc.setFont(FONT, 'bold');
+  fitFont(doc, hint, 12, PAGE.w - 60);
+  text(doc, HINT_INK);
+  doc.text(hint, PAGE.w / 2, PAGE.h - 8, { align: 'center' });
+}
+
+/** "3x" badge: how many copies of the decoration in this step to build. */
+function drawTimes(doc, times) {
+  const label = `${times}x`;
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(30);
+  const w = doc.getTextWidth(label) + 12;
+  fill(doc, '#ffffff');
+  draw(doc, BRAND_VIOLET);
+  doc.setLineWidth(1);
+  doc.roundedRect(PAGE.w - 14 - w, 12, w, 18, 4, 4, 'FD');
+  text(doc, INK);
+  doc.text(label, PAGE.w - 14 - w / 2, 24.8, { align: 'center' });
 }
 
 /** Every text a user can change; empty values fall back to the defaults. */
@@ -784,11 +804,13 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     const top = Math.max(calloutBottom, 34) + 4;
     const box = { x: 12, y: top, w: PAGE.w - 24, h: PAGE.h - top - 16 };
     if (ART) {
-      renderPartsInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, step.done, box, STEP_BG, step.frame, step.view);
+      renderPartsInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, step.done, box, STEP_BG, { frame: step.frame, view: step.view, highlight: step.current });
+      if (turnsModel(steps, i)) drawHint(doc, t.pdfTurnHint);
     } else {
-      // Every step is framed on the finished baseplate, so the scale never jumps between pages.
-      const frame = plateScene(model, step.plate, model.plates[step.plate].pieces);
-      renderInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, plateScene(model, step.plate, step.done), box, STEP_BG, frame);
+      const { boxes, frame, overlay } = stepScene(model, step, startsPlate(steps, i));
+      renderInto(doc, `${designKey}|step${i}|${Math.round(box.h)}`, boxes, box, STEP_BG, frame, overlay);
+      if (overlay) drawHint(doc, t.pdfGuideHint);
+      if (step.times > 1) drawTimes(doc, step.times);
     }
     if (stepNote) drawStepNote(doc, stepNote);
     pageNumber(doc, page);
@@ -827,10 +849,6 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
       doc.setFontSize(14);
       text(doc, INK);
       doc.text(doc.splitTextToSize(val('partsTitle'), 120)[0], 14, 18);
-      doc.setFont(FONT, 'normal');
-      doc.setFontSize(8);
-      text(doc, '#4a5a6a');
-      doc.text(t.pdfPartsIntro, PAGE.w - 14, 18, { align: 'right' });
       pageNumber(doc, page);
     }
     const k = i % perPage;
@@ -846,10 +864,6 @@ async function buildPdf(model, t, texts, { preview = false, twoUp = false } = {}
     doc.setFontSize(12);
     text(doc, INK);
     doc.text(`${item.count}x`, x + 3, y + cellH - 8);
-    doc.setFont(FONT, 'normal');
-    doc.setFontSize(8);
-    text(doc, '#4a5a6a');
-    doc.text(`${t.pdfPartsRef} ${item.part || '—'}`, x + 3, y + cellH - 3.5);
   }
 
   // ---- Back cover ----

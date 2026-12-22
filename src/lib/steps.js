@@ -1,8 +1,10 @@
 // Building steps for the instruction booklet.
+import { miniSteps } from './decoParts.js';
 
 /**
- * All steps: per baseplate, one per letter (flat) or per brick layer (3D). Decorations
- * (ready-made designs) are added in one last step, once every brick is in place.
+ * All steps: per baseplate, one per letter (flat) or per brick layer (3D). Then, for the
+ * ready-made designs, small steps (`mini`) that put each kind of decoration together from
+ * its loose pieces, and one last step (`place`) that puts all decorations on the model.
  */
 export function buildSteps(model) {
   const steps = [];
@@ -32,7 +34,10 @@ export function buildSteps(model) {
         }
         if (current.length) steps.push({ plate: pi, current, done: [...placed] });
       }
-      if (decos.length) steps.push({ plate: pi, current: decos, done: plate.pieces });
+      if (decos.length) {
+        for (const step of miniSteps(decos)) steps.push({ plate: pi, ...step });
+        steps.push({ plate: pi, place: true, current: decos, done: plate.pieces });
+      }
     } else {
       const letters = [...new Set(plate.pieces.map((p) => p.letter))].sort((a, b) => a - b);
       for (const li of letters) {

@@ -7,6 +7,7 @@
 import { jsPDF } from 'jspdf';
 import { renderBoxes, piecesToBoxes, baseplateBoxes, pieceBox, sceneBounds } from './isoRender.js';
 import { buildSteps } from './steps.js';
+import { startsPlate, stepScene, turnsModel } from './stepArt.js';
 import { COLOR_ORDER } from './layout.js';
 import { clipText, onePageTexts, wrapLines } from './onePageTexts.js';
 
@@ -42,23 +43,30 @@ async function artFor(model) {
     const art = await import('../designs/partsArt.js');
     return {
       steps: model.steps,
-      step: (step, w, h) => art.renderParts(step.done, { width: w, height: h, pad: mm(1.5), frame: step.frame, view: step.view }),
+      step: (step, w, h) => art.renderParts(step.done, { width: w, height: h, pad: mm(1.5), frame: step.frame, view: step.view, highlight: step.current }),
       size: (step) => {
         const c = art.renderParts([], { scale: 20, pad: 0, frame: step.frame ?? step.done, view: step.view });
         return { w: c.width, h: c.height };
       },
       final: (w, h) => art.renderParts(model.parts, { width: w, height: h, pad: mm(1.5) }),
       icon: (item, perStud) => art.renderPartIcon(item, perStud * 1.5),
+      hint: (step) => (turnsModel(model.steps, model.steps.indexOf(step)) ? 'turnHint' : null),
     };
   }
   const scene = (pi, pieces) => [...baseplateBoxes(model.plates[pi]), ...piecesToBoxes(pieces, model.bp.h)];
+  const steps = buildSteps(model);
+  const shown = new Map(steps.map((step, i) => [step, stepScene(model, step, startsPlate(steps, i))]));
   return {
-    steps: buildSteps(model),
-    step: (step, w, h) => renderBoxes(scene(step.plate, step.done), { width: w, height: h, pad: mm(1.5), frame: scene(step.plate, model.plates[step.plate].pieces) }),
+    steps,
+    step: (step, w, h) => {
+      const { boxes, frame, overlay } = shown.get(step);
+      return renderBoxes(boxes, { width: w, height: h, pad: mm(1.5), frame, overlay });
+    },
     size: (step) => {
-      const b = sceneBounds(scene(step.plate, model.plates[step.plate].pieces));
+      const b = sceneBounds(shown.get(step).frame);
       return { w: b.maxX - b.minX, h: b.maxY - b.minY };
     },
+    hint: (step) => (shown.get(step).overlay ? 'guideHint' : null),
     final: (w, h) => renderBoxes(scene(0, model.plates[0].pieces), { width: w, height: h, pad: mm(1.5) }),
     icon: (item, perStud) => {
       const box = pieceBox(item);
@@ -172,7 +180,8 @@ function drawNoted(ctx, art, step, note, x, y, w, h) {
 }
 
 /** One numbered step: number, parts box, picture, the user's note; a bag tag where a sub-build starts. */
-function drawStep(ctx, art, iconsFor, step, n, bag, note, x, y, w, h) {
+function drawStep(ctx, art, iconsFor, step, n, bag, texts, x, y, w, h) {
+  const note = texts.stepNotes[n];
   roundRect(ctx, x, y, w, h, mm(2), STEP_BG, LINE);
   const pad = mm(1.6);
   const numSize = Math.min(mm(8), h * 0.2);
@@ -182,11 +191,13 @@ function drawStep(ctx, art, iconsFor, step, n, bag, note, x, y, w, h) {
   ctx.fillText(String(n), x + pad, y + pad);
   const numW = ctx.measureText(String(n)).width;
   let top = y + pad + numSize;
+  let right = x + pad + numW; // where the number and the parts box end
   const icons = iconsFor(step.current);
   if (icons.length) {
     const boxX = x + pad + numW + mm(1.8);
-    const box = partsBox(ctx, icons, boxX, y + pad, x + w - pad - boxX - (bag ? mm(7) : 0), h * 0.36);
+    const box = partsBox(ctx, icons, boxX, y + pad, x + w - pad - boxX - (bag || step.times > 1 ? mm(7) : 0), h * 0.36);
     top = Math.max(top, y + pad + box.h);
+    right = boxX + box.w;
   }
   if (bag) {
     const bx = x + w - pad - mm(6);
@@ -198,11 +209,36 @@ function drawStep(ctx, art, iconsFor, step, n, bag, note, x, y, w, h) {
     ctx.fillText(String(bag), bx + mm(3), y + pad + mm(1.4));
     ctx.textAlign = 'left';
   }
+  if (step.times > 1) {
+    // How many copies of this decoration to build.
+    ctx.fillStyle = VIOLET;
+    ctx.font = `700 ${mm(4.6)}px ${DISPLAY}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${step.times}x`, x + w - pad, y + pad);
+    ctx.textAlign = 'left';
+  }
   const iw = Math.round(w - pad * 2);
-  const ih = Math.round(y + h - pad - top - mm(0.5));
-  if (iw <= 4 || ih <= 4) return;
-  if (note) drawNoted(ctx, art, step, note, x + pad, top + mm(0.5), iw, ih);
-  else ctx.drawImage(art.step(step, iw, ih), x + pad, top + mm(0.5));
+  let bottom = y + h - pad;
+  const hint = texts[art.hint(step)];
+  if (hint) {
+    // What the arrows mean, or that the model is turned around for this step.
+    ctx.fillStyle = MUTED;
+    ctx.textBaseline = 'alphabetic';
+    fitText(ctx, hint, x + pad, y + h - pad, iw, mm(2.4), 600, BODY);
+    bottom -= mm(2.8);
+  }
+  // The picture goes under the parts box, or beside it where that makes it clearly bigger.
+  const under = { x: x + pad, y: top + mm(0.5), w: iw, h: Math.round(bottom - top - mm(0.5)) };
+  const besideY = y + pad + (bag || step.times > 1 ? mm(7) : 0);
+  const besideX = Math.round(right + mm(1));
+  const beside = { x: besideX, y: besideY, w: Math.round(x + w - pad - besideX), h: Math.round(bottom - besideY) };
+  const natural = art.size(step);
+  const scale = (b) => Math.min((b.w - mm(3)) / natural.w, (b.h - mm(3)) / natural.h);
+  const spot = !note && scale(beside) > scale(under) * 1.2 ? beside : under;
+  if (spot.w <= 4 || spot.h <= 4) return;
+  if (note) drawNoted(ctx, art, step, note, spot.x, spot.y, spot.w, spot.h);
+  else ctx.drawImage(art.step(step, spot.w, spot.h), spot.x, spot.y);
 }
 
 /** Does the heading font have every letter of `str`? (Fredoka lacks č, ď, ť, ľ, ň…) */
@@ -282,7 +318,8 @@ function drawSheet(art, iconsFor, model, texts) {
   y += box.h / PX + 4;
   // Steps grid, the finished model in the last cell.
   const cells = steps.length + 1;
-  const cols = cells <= 4 ? 2 : 3;
+  // Tall narrow models with many steps use the page better in four columns.
+  const cols = cells <= 4 ? 2 : cells > 12 && model.kind === 'parts' ? 4 : 3;
   const rows = Math.ceil(cells / cols);
   const gap = 3;
   const footer = 6;
@@ -291,7 +328,7 @@ function drawSheet(art, iconsFor, model, texts) {
   steps.forEach((step, i) => {
     const cx = M + (i % cols) * (cw + gap);
     const cy = y + Math.floor(i / cols) * (ch + gap);
-    drawStep(ctx, art, iconsFor, step, i + 1, bags[i], texts.stepNotes[i + 1], mm(cx), mm(cy), mm(cw), mm(ch));
+    drawStep(ctx, art, iconsFor, step, i + 1, bags[i], texts, mm(cx), mm(cy), mm(cw), mm(ch));
   });
   const last = steps.length;
   const fx = M + (last % cols) * (cw + gap);
@@ -370,7 +407,7 @@ function drawLeporello(art, iconsFor, model, texts) {
     const y = P + (i % perPage) * (ch + gap);
     const w = pw - P * 2 + 3;
     if (i < steps.length) {
-      drawStep(ctx, art, iconsFor, steps[i], i + 1, bags[i], texts.stepNotes[i + 1], mm(x), mm(y), mm(w), mm(ch));
+      drawStep(ctx, art, iconsFor, steps[i], i + 1, bags[i], texts, mm(x), mm(y), mm(w), mm(ch));
     } else {
       roundRect(ctx, mm(x), mm(y), mm(w), mm(ch), mm(2), '#fff6d6', '#e6c35c');
       ctx.fillStyle = INK;
@@ -415,7 +452,7 @@ function drawLeporello(art, iconsFor, model, texts) {
 /**
  * Build the one-page plan. `layout`: 'sheet' (all steps on one A4 page) or 'zine' (an A4
  * sheet that folds zigzag into a small booklet). `texts`: { partsTitle, done, pieces(n), steps(n),
- * sheetFooter, foldHere }. `custom`: the user's booklet texts (see customText.js); those that
+ * sheetFooter, foldHere, guideHint, turnHint }. `custom`: the user's booklet texts (see customText.js); those that
  * have a place on one page are used, the tips and the extra text page are left out.
  */
 export async function buildSheetPdf(model, layout, texts, custom) {
@@ -428,7 +465,7 @@ export async function buildSheetPdf(model, layout, texts, custom) {
 /** The page as a canvas with its size in mm: { canvas, w, h }. */
 export async function renderSheet(model, layout, baseTexts, custom) {
   const texts = onePageTexts(model, baseTexts, custom);
-  const written = [texts.title, texts.subtitle, texts.dedication, texts.partsTitle, texts.done, texts.backText, texts.sheetFooter, texts.foldHere, ...Object.values(texts.stepNotes)];
+  const written = [texts.title, texts.subtitle, texts.dedication, texts.partsTitle, texts.done, texts.backText, texts.sheetFooter, texts.foldHere, texts.guideHint, texts.turnHint, ...Object.values(texts.stepNotes)];
   await loadFonts(`0123456789 ${texts.pieces(5)} ${texts.steps(5)} ${written.join(' ')}`);
   const art = await artFor(model);
   const iconCache = new Map();

@@ -1,6 +1,7 @@
 // Turns a design from data.js into the model shape the PDF builder and the piece
 // list use (see layout.js `finalize`), and checks that it can really be built.
 import { COLORS, PART_NUMBERS, STUD_CM, PLATE_CM, BRICK_CM, dimsKey } from '../lib/layout.js';
+import { looseParts } from '../lib/decoParts.js';
 import { DESIGN_COLORS, DESIGNS } from './data.js';
 import { DS } from './strings.js';
 import { REINDEER } from './reindeer.js';
@@ -8,16 +9,6 @@ import { partsDesignModel } from './partsModel.js';
 
 /** Every colour a design may use: the generator palette plus the extra design colours. */
 export const ALL_COLORS = { ...COLORS, ...DESIGN_COLORS };
-
-/** Decorations: part numbers where the piece is a standard one, and how tall they stand (in studs). */
-export const DECORATIONS = {
-  heart: { part: '39739', height: 0.32 },
-  flower: { part: '33291', height: 0.6 },
-  sunflower: { part: '', height: 0.75 },
-  bouquet: { part: '19119', height: 1.9 },
-  stalk: { part: '', height: 2.4 },
-  dial: { part: '', height: 1.3 },
-};
 
 /** Sort order of piece colours: generator palette first, then the design colours. */
 export const DESIGN_COLOR_ORDER = Object.keys(ALL_COLORS);
@@ -42,7 +33,8 @@ export function extent(design) {
 
 /**
  * Model of a design in the layout engine's shape: one "plate" holding every brick and
- * decoration (`bases` lists the real plates under it), an inventory and the size.
+ * decoration (`bases` lists the real plates under it), an inventory and the size. The
+ * plate has the decorations assembled; the inventory and totals count their loose pieces.
  */
 export function designModel(design) {
   const { w, h } = extent(design);
@@ -53,8 +45,9 @@ export function designModel(design) {
   });
   const layers = Math.max(...bricks.map((b) => b.z + 1));
 
+  const loose = decos.flatMap(looseParts);
   const map = new Map();
-  for (const p of [...bricks, ...decos]) {
+  for (const p of [...bricks, ...loose]) {
     const dims = dimsKey(p);
     const key = p.kind === 'deco' ? `deco:${p.shape}:${p.color}` : `brick:${dims}:${p.color}`;
     const item = map.get(key) ?? {
@@ -64,7 +57,7 @@ export function designModel(design) {
       dims,
       color: p.color,
       count: 0,
-      part: p.kind === 'deco' ? DECORATIONS[p.shape].part : PART_NUMBERS.brick[dims] ?? '',
+      part: p.kind === 'deco' ? '' : PART_NUMBERS.brick[dims] ?? '',
     };
     item.count += 1;
     map.set(key, item);
@@ -104,9 +97,9 @@ export function designModel(design) {
     fits: true,
     hasPieces: true,
     inventory: [...baseMap.values(), ...bricksList, ...decoList],
-    totalPieces: bricks.length + decos.length,
+    totalPieces: bricks.length + loose.length,
     brickCount: bricks.length,
-    decoCount: decos.length,
+    decoCount: loose.length,
     baseCount: design.bases.length,
     dimensionsCm: { w: w * STUD_CM, d: h * STUD_CM, h: layers * BRICK_CM + PLATE_CM },
   };

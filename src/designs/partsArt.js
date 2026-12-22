@@ -23,10 +23,39 @@ function getRenderer() {
 const mats = new Map();
 function material(color) {
   const hex = ALL_COLORS[color] ?? color;
-  if (!mats.has(hex)) mats.set(hex, new THREE.MeshLambertMaterial({ color: hex }));
+  // Faces a touch further away, so the outlines on their edges are not drawn broken.
+  if (!mats.has(hex)) mats.set(hex, new THREE.MeshLambertMaterial({ color: hex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   return mats.get(hex);
 }
 const lineMat = new THREE.LineBasicMaterial({ color: '#1a1a1a' });
+
+/** Outline of the new pieces in a step (`highlight` of renderParts), and its width in studs. */
+const NEW_COLOR = '#e8321e';
+const NEW_WIDTH = 0.07;
+const maskMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const hideMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+
+function canvasOf(source, w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  if (source) canvas.getContext('2d').drawImage(source, 0, 0);
+  return canvas;
+}
+
+/** Draw a coloured line `r` pixels wide around the white areas of `mask` onto `canvas`. */
+function outline(canvas, mask, r) {
+  const ring = canvasOf(null, canvas.width, canvas.height);
+  const g = ring.getContext('2d');
+  const n = 24;
+  for (let i = 0; i < n; i++) g.drawImage(mask, Math.cos((i / n) * 2 * Math.PI) * r, Math.sin((i / n) * 2 * Math.PI) * r);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = NEW_COLOR;
+  g.fillRect(0, 0, ring.width, ring.height);
+  g.globalCompositeOperation = 'destination-out';
+  g.drawImage(mask, 0, 0);
+  canvas.getContext('2d').drawImage(ring, 0, 0);
+}
 
 /** Corners of the pieces' boxes (with room for studs), for framing. */
 function corners(parts) {
@@ -45,8 +74,9 @@ function corners(parts) {
  * `scale` (pixels per stud; the canvas is then sized to the content). `frame`: the pieces
  * to frame on (defaults to `parts`), so a run of steps keeps one scale and position.
  * `view`: another viewing direction [x, y, z] than the usual three-quarter front view.
+ * `highlight`: new pieces (or their ids) among `parts` to outline in colour, where they show.
  */
-export function renderParts(parts, { width, height, scale, pad = 12, background = null, frame = null, view = null } = {}) {
+export function renderParts(parts, { width, height, scale, pad = 12, background = null, frame = null, view = null, highlight = null } = {}) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   camera.position.copy(view ? new THREE.Vector3(...view).normalize() : VIEW).multiplyScalar(100);
   camera.lookAt(0, 0, 0);
@@ -82,10 +112,17 @@ export function renderParts(parts, { width, height, scale, pad = 12, background 
   else r.setClearColor('#000000', 0);
   r.render(scene, camera);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = cw;
-  canvas.height = ch;
-  canvas.getContext('2d').drawImage(r.domElement, 0, 0);
+  const canvas = canvasOf(r.domElement, cw, ch);
+
+  const fresh = new Set((highlight ?? []).map((p) => p.id ?? p));
+  if (parts.some((p) => fresh.has(p.id))) {
+    // The same picture again with only the visible bits of the new pieces, as a stencil.
+    const stencil = new THREE.Scene();
+    for (const p of parts) stencil.add(pieceObject(p, () => (fresh.has(p.id) ? maskMat : hideMat)));
+    r.setClearColor('#000000', 0);
+    r.render(stencil, camera);
+    outline(canvas, r.domElement, Math.max(1.5, s * NEW_WIDTH));
+  }
   return canvas;
 }
 

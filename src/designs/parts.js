@@ -12,6 +12,9 @@
 //   { t: 'prism', axis: 'x' | 'y' | 'z', pts: [[a, b], …], from, to }
 //       a polygon extruded along `axis`; its points are (z, y) for 'x', (x, z) for 'y', (x, y) for 'z'
 //   { t: 'cyl', axis: 'y', c: [x, y, z], r, h }   base centre, radius, height
+//   { t: 'loft', secs: [[x, y0, y1, z0, z1], …] }
+//       upright rectangles y0..y1 × z0..z1 along x (from small to large), joined by straight
+//       faces; two sections at the same x make a step in the bottom
 // Any solid may carry `color` to override the piece colour (printed details).
 // Studs: { c: [x, y, z], dir: 'y' | 'z' } at the base of the stud.
 
@@ -51,8 +54,25 @@ export const PART_TYPES = {
   },
   plate: {
     name: ({ w, d }) => `platnička ${Math.min(w, d)}×${Math.max(w, d)}`,
-    part: ({ w, d }) => ({ '1x2': '3023', '2x4': '3020', '4x4': '3031', '2x2': '3022', '1x1': '3024' })[`${Math.min(w, d)}x${Math.max(w, d)}`] ?? '',
+    part: ({ w, d }) => ({ '1x2': '3023', '2x3': '3021', '2x4': '3020', '4x4': '3031', '2x2': '3022', '1x1': '3024' })[`${Math.min(w, d)}x${Math.max(w, d)}`] ?? '',
     shape: ({ w, d }) => ({ size: [w, PLATE_H, d], solids: [box(w, PLATE_H, d)], studs: studGrid(w, d, PLATE_H) }),
+  },
+  palisade: {
+    name: ({ w, d }) => `kocka ${Math.min(w, d)}×${Math.max(w, d)} s motívom kmeňov`,
+    part: () => '30136',
+    // A 1x2 brick shaped like two logs side by side: each long side is two shallow curves,
+    // meeting in a groove in the middle (LDraw 30136). `w` × `d` is 1x2 or 2x1.
+    shape: ({ w, d }) => {
+      // One bulge over 0..1 along the brick, from 0.35 off the middle at its ends to 0.495.
+      const bulge = Array.from({ length: 11 }, (_, i) => {
+        const a = ((10 - i) * Math.PI) / 20;
+        return [0.5 + (Math.cos(a) - Math.sin(a)) / 2, 0.35 * (Math.cos(a) + Math.sin(a))];
+      });
+      const side = [...bulge, ...bulge.slice(1).map(([u, v]) => [u + 1, v])];
+      const round = [...side.map(([u, v]) => [u, 0.5 + v]), ...[...side].reverse().map(([u, v]) => [u, 0.5 - v])];
+      const pts = w > d ? round : round.map(([u, v]) => [v, u]);
+      return { size: [w, BRICK_H, d], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: BRICK_H }], studs: studGrid(w, d, BRICK_H) };
+    },
   },
   tile: {
     name: ({ w, d }) => `hladká dlaždica ${Math.min(w, d)}×${Math.max(w, d)}`,
@@ -61,7 +81,7 @@ export const PART_TYPES = {
   },
   roundPlate: {
     name: () => 'okrúhla platnička 1×1',
-    part: () => '4073',
+    part: () => '6141',
     shape: () => ({
       size: [1, PLATE_H, 1],
       solids: [{ t: 'cyl', axis: 'y', c: [0.5, 0, 0.5], r: 0.48, h: PLATE_H }],
@@ -111,34 +131,29 @@ export const PART_TYPES = {
     name: ({ cut }) => `klinová kocka 1×2 so zrezaným koncom, ${cut[0] === cut[1] ? 'pravá' : 'ľavá'}`,
     part: ({ cut }) => (cut[0] === cut[1] ? '29119' : '29120'),
     key: ({ cut }) => ({ hand: cut[0] === cut[1] ? 'R' : 'L' }),
-    // 2 long (x), 1 wide (z), smooth on top. One long side curves in over the outer half, leaving
-    // a narrower tip. Underneath, the tip half reaches down to the bottom, while the wide half
-    // is raised by a plate, its stud holder clipping onto a plate under it. `cut`: [sx, sz], the
-    // tip is at x = 2 * sx and the curved side at z = sz (so [1, 0] is the part as drawn below).
+    // A curved slope, 2 long (x), 1 wide (z): its smooth top bends down from the wide end to a
+    // thin tip, and over the tip half one long side is cut off at 45 degrees (LDraw 29120; the
+    // real tip ends a bit short of the second stud). Underneath, the tip half reaches down to
+    // the bottom, while the wide half is raised by a plate, its stud holder clipping onto a
+    // plate under it. `cut`: [sx, sz], the tip is at x = 2 * sx and the cut side at z = sz (so
+    // [1, 0] is the part as listed below).
     shape: ({ cut }) => {
-      const zAt = (x) => (x <= 0.9 ? 0 : 0.55 * (1 - Math.cos((((x - 0.9) / 1.1) * Math.PI) / 2)));
-      const curve = Array.from({ length: 13 }, (_, i) => 0.9 + (1.1 * i) / 12).map((x) => [x, zAt(x)]);
-      const at = ([x, z]) => [cut[0] ? x : 2 - x, cut[1] ? 1 - z : z];
-      const pts = [[0, 0], ...curve, [2, 1], [0, 1]].map(at);
-      const foot = [[1, zAt(1)], ...curve.filter(([x]) => x > 1), [2, 1], [1, 1]].map(at);
-      return {
-        size: [2, 0.8, 1],
-        solids: [
-          { t: 'prism', axis: 'y', pts, from: PLATE_H, to: 0.8 },
-          { t: 'prism', axis: 'y', pts: foot, from: 0, to: PLATE_H },
-        ],
-        studs: [],
-      };
+      const top = [[0, 0.8], [0.37, 0.783], [0.73, 0.73], [1, 0.664], [1, 0.664], [1.08, 0.644], [1.41, 0.526], [1.72, 0.377], [1.85, 0.295]];
+      const secs = top.map(([x, y], i) => {
+        const off = Math.max(0, x - 1);
+        return [cut[0] ? x : 2 - x, i < 4 ? PLATE_H : 0, y, cut[1] ? 0 : off, cut[1] ? 1 - off : 1];
+      });
+      return { size: [2, 0.8, 1], solids: [{ t: 'loft', secs: cut[0] ? secs : secs.reverse() }], studs: [] };
     },
   },
   invSlope: {
-    name: () => 'obrátená šikmá kocka 2×2',
-    part: () => '3660',
-    // Studs underneath only at x 0..1; the slope rises towards x = 2.
-    shape: () => ({
-      size: [2, BRICK_H, 2],
-      solids: [{ t: 'prism', axis: 'z', pts: [[0, 0], [1, 0], [2, 0.92], [2, BRICK_H], [0, BRICK_H]], from: 0, to: 2 }],
-      studs: studGrid(2, 2, BRICK_H),
+    name: ({ d = 2 }) => `obrátená šikmá kocka 2×${d}`,
+    part: ({ d = 2 }) => (d === 1 ? '3665' : '3660'),
+    // 2 long (x), `d` studs wide (z). It sits on studs only at x 0..1; the slope rises towards x = 2.
+    shape: ({ d = 2 }) => ({
+      size: [2, BRICK_H, d],
+      solids: [{ t: 'prism', axis: 'z', pts: [[0, 0], [1, 0], [2, 1], [2, BRICK_H], [0, BRICK_H]], from: 0, to: d }],
+      studs: studGrid(2, d, BRICK_H),
     }),
   },
   curvedSlope: {
@@ -155,6 +170,18 @@ export const PART_TYPES = {
       let pts = [[0, 0], [2, 0], ...curve];
       if (high === 'left') pts = pts.map(([x, y]) => [2 - x, y]);
       return { size: [2, H, d], solids: [{ t: 'prism', axis: 'z', pts, from: 0, to: d }], studs: [] };
+    },
+  },
+  curvedTop: {
+    name: () => 'zaoblená kocka 1×2 s výstupkom',
+    part: () => '5841',
+    // 2 long (x), 1 wide (z): a flat end one plate thick with a stud, raised by a plate, next to
+    // a brick-high end whose top is a quarter circle falling outwards (LDraw 5841). `high`: the
+    // tall rounded end ('left' | 'right').
+    shape: ({ high }) => {
+      const right = [[0, PLATE_H], [1, PLATE_H], [1, 0], [2, 0], ...arc(1, 0.2, 1, 0, Math.PI / 2), [1, 0.8], [0, 0.8]];
+      const pts = high === 'left' ? right.map(([x, y]) => [2 - x, y]).reverse() : right;
+      return { size: [2, BRICK_H, 1], solids: [{ t: 'prism', axis: 'z', pts, from: 0, to: 1 }], studs: [{ c: [high === 'left' ? 1.5 : 0.5, 0.8, 0.5], dir: 'y' }] };
     },
   },
   curvedBrick: {
@@ -209,7 +236,8 @@ export const PART_TYPES = {
     part: () => '1745',
     // Flat along the back (local z = 0), a half circle towards the front; one stud in the middle.
     shape: () => {
-      const pts = [[0, 0], [2, 0], ...arc(1, 0, 1, 0, Math.PI).slice(1, -1)];
+      // A hair wider than the box: the studs under it reach right to its rim and would show through.
+      const pts = arc(1, 0, 1.015, 0, Math.PI, 32);
       return { size: [2, PLATE_H, 1], solids: [{ t: 'prism', axis: 'y', pts, from: 0, to: PLATE_H }], studs: [{ c: [1, PLATE_H, 0.45], dir: 'y' }] };
     },
   },
@@ -331,6 +359,18 @@ function inPolygon(a, b, pts) {
   return inside;
 }
 
+/** Is (x, y, z) inside a 'loft' solid? */
+function inLoft(x, y, z, secs) {
+  for (let i = 1; i < secs.length; i++) {
+    const [a, b] = [secs[i - 1], secs[i]];
+    if (x <= a[0] || x > b[0]) continue;
+    const t = (x - a[0]) / (b[0] - a[0]);
+    const [, y0, y1, z0, z1] = a.map((v, k) => v + (b[k] - v) * t);
+    return y > y0 && y < y1 && z > z0 && z < z1;
+  }
+  return false;
+}
+
 /**
  * A test for world points inside one of a placed piece's solids (printed details left
  * out). Build it once per piece when testing many points.
@@ -343,6 +383,7 @@ export function containsTest(piece) {
       if (s.color) return false;
       if (s.t === 'box') return x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2];
       if (s.t === 'cyl') return y > s.c[1] && y < s.c[1] + s.h && (x - s.c[0]) ** 2 + (z - s.c[2]) ** 2 < s.r ** 2;
+      if (s.t === 'loft') return inLoft(x, y, z, s.secs);
       const [along, a, b] = { x: [x, z, y], y: [y, x, z], z: [z, x, y] }[s.axis];
       return along > s.from && along < s.to && inPolygon(a, b, s.pts);
     });
@@ -361,7 +402,10 @@ export function solidBoxes(piece) {
     let min;
     let max;
     if (s.t === 'box') [min, max] = [s.min, s.max];
-    else if (s.t === 'cyl') [min, max] = [[s.c[0] - s.r, s.c[1], s.c[2] - s.r], [s.c[0] + s.r, s.c[1] + s.h, s.c[2] + s.r]];
+    else if (s.t === 'loft') {
+      const all = (k, pick) => pick(...s.secs.map((sec) => sec[k]));
+      [min, max] = [[all(0, Math.min), all(1, Math.min), all(3, Math.min)], [all(0, Math.max), all(2, Math.max), all(4, Math.max)]];
+    } else if (s.t === 'cyl') [min, max] = [[s.c[0] - s.r, s.c[1], s.c[2] - s.r], [s.c[0] + s.r, s.c[1] + s.h, s.c[2] + s.r]];
     else {
       const as = s.pts.map((p) => p[0]);
       const bs = s.pts.map((p) => p[1]);
