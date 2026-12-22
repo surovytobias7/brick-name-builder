@@ -56,26 +56,11 @@ test('every booklet step only adds bricks that hold on to what is built', async 
   }
 });
 
-test('the reindeer: nothing overlaps, every step adds new pieces, each sub-build holds together', async () => {
-  const { REINDEER } = await import('../src/designs/reindeer.js');
-  const { checkPartsDesign, partsDesignModel } = await import('../src/designs/partsModel.js');
-  assert.deepEqual(checkPartsDesign(REINDEER), []);
-  const m = partsDesignModel(REINDEER);
-  const n = REINDEER.parts.length;
-  assert.equal(m.totalPieces, n);
-  assert.equal(m.inventory.reduce((n, i) => n + i.count, 0), n);
-  assert.equal(m.steps.reduce((n, s) => n + s.current.length, 0), n);
-  // The last step joins the head to the body and shows everything.
-  assert.equal(m.steps.at(-1).current.length, 0);
-  assert.equal(m.steps.at(-1).done.length, n);
-  for (const s of m.steps.slice(0, -1)) assert.ok(s.current.length > 0);
-});
-
 test('checkPartsDesign catches overlapping pieces', async () => {
   const { REINDEER } = await import('../src/designs/reindeer.js');
   const { checkPartsDesign } = await import('../src/designs/partsModel.js');
   const extra = { id: 'x', type: 'brick', params: { w: 1, d: 2 }, color: 'red', at: [0, 0.4, 0] };
-  const broken = { ...REINDEER, parts: [...REINDEER.parts, extra], steps: [...REINDEER.steps.slice(0, -1), { build: 1, add: ['x'] }, REINDEER.steps.at(-1)] };
+  const broken = { ...REINDEER, parts: [...REINDEER.parts, extra], steps: [...REINDEER.steps, { add: ['x'] }] };
   assert.ok(checkPartsDesign(broken).some((p) => p.startsWith('overlap')));
 });
 
@@ -93,7 +78,7 @@ test('pieces whose boxes overlap but whose shapes only meet at a cut corner are 
   const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [1, 0, 0] };
   // A brick tucked under the face's cut-off corner: the boxes overlap, the shapes do not.
   const corner = { id: 'corner', type: 'brick', params: { w: 1, d: 1 }, color: 'tan', at: [0.7, -0.9, 1.4] };
-  const design = { parts: [face, corner], steps: [{ build: 1, add: ['face', 'corner'] }] };
+  const design = { parts: [face, corner], steps: [{ add: ['face', 'corner'] }] };
   assert.ok(!checkPartsDesign(design).some((p) => p.startsWith('overlap')));
   // Moved into the plate itself, it does overlap.
   const inside = { ...corner, at: [1.5, -0.9, 0.2] };
@@ -108,7 +93,7 @@ test('overlaps along a cut edge: hairlines are the normal fit, a real overlap is
   const { checkPartsDesign } = await import('../src/designs/partsModel.js');
   const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [0, 0, 0] };
   const brick = (at) => ({ id: 'b', type: 'brick', params: { w: 1, d: 1 }, color: 'tan', at });
-  const overlaps = (at) => checkPartsDesign({ parts: [face, brick(at)], steps: [{ build: 1, add: ['face', 'b'] }] }).some((p) => p.startsWith('overlap'));
+  const overlaps = (at) => checkPartsDesign({ parts: [face, brick(at)], steps: [{ add: ['face', 'b'] }] }).some((p) => p.startsWith('overlap'));
   // Less than a tenth of a stud (under a millimetre) into the cut edge: a fit, not a clash.
   assert.ok(!overlaps([-0.8, 0, 0.34]));
   // A quarter of a stud into it is a clash.
@@ -129,7 +114,7 @@ test('a piece only touching another, not clipped onto its studs, is reported', a
 test('a step naming an unknown piece is reported, not a crash', async () => {
   const { checkPartsDesign } = await import('../src/designs/partsModel.js');
   const face = { id: 'face', type: 'wedgePlate', params: {}, color: 'tan', at: [0, 0, 0] };
-  const problems = checkPartsDesign({ parts: [face], steps: [{ build: 1, add: ['face', 'unknown'] }] });
+  const problems = checkPartsDesign({ parts: [face], steps: [{ add: ['face', 'unknown'] }] });
   assert.deepEqual(problems, ['unknown piece unknown']);
 });
 

@@ -1776,11 +1776,6 @@ textarea {
   max-width: 16rem;
 }
 
-.inventory-item__part {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
 @media (max-width: 960px) {
   .studio > * > .design-info {
     order: 3;

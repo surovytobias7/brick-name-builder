@@ -186,7 +186,6 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
                 <span className="inventory-item__count">{item.count}×</span>
                 <span className="inventory-item__label">
                   {DS.pieceLabel(item)}
-                  {item.part && <span className="inventory-item__part"> · {item.part}</span>}
                 </span>
               </li>
             ))}
