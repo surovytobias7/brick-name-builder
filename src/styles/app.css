@@ -1428,6 +1428,12 @@ textarea {
   font-weight: 800;
 }
 
+.editor__error--download {
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  background: #fff;
+}
+
 .editor__fields {
   display: flex;
   flex-direction: column;
@@ -1579,6 +1585,47 @@ textarea {
     flex-direction: column;
     gap: 0;
     font-size: 1.05rem;
+  }
+}
+
+/* Editor with one-page plans too: four downloads need a row of their own on narrower screens. */
+@media (max-width: 1240px) {
+  .editor__bar--many {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .editor__bar--many .editor__title {
+    min-height: 2.6rem;
+    align-items: center;
+    padding-right: 3.5rem;
+  }
+
+  .editor__bar--many .editor__bar-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .editor__bar--many .editor__download {
+    flex: 1 1 auto;
+  }
+
+  .editor__bar--many .editor__close {
+    position: absolute;
+    top: 0.8rem;
+    right: 1rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .editor__bar--many .editor__title {
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .editor__bar--many .editor__download {
+    flex-basis: calc(50% - 0.3rem);
   }
 }
 

@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
+import { loadCustomText } from '../lib/customText.js';
+import { downloadSheet } from './downloadSheet.js';
 import { DS } from './strings.js';
 
-/** "One sheet" card: the whole plan on one A4 page, or as a folding mini booklet. */
-export default function SheetBox({ model }) {
+/**
+ * "One sheet" card: the whole plan on one A4 page, or as a folding mini booklet, with the
+ * booklet texts saved under `storageKey`.
+ */
+export default function SheetBox({ model, storageKey }) {
   const [status, setStatus] = useState('idle');
 
   const download = async (layout) => {
     setStatus('busy');
     try {
-      const { buildSheetPdf, sheetFileName } = await import('../lib/sheetPdf.js');
-      const doc = await buildSheetPdf(model, layout, DS.sheetTexts);
-      doc.save(sheetFileName(model, layout));
+      await downloadSheet(model, layout, loadCustomText(storageKey));
       setStatus('idle');
     } catch (err) {
       console.error(err);

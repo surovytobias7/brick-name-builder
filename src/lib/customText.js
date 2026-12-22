@@ -86,6 +86,9 @@ function load(key) {
   }
 }
 
+/** The texts as last edited, for a download outside the component that edits them. */
+export const loadCustomText = load;
+
 /**
  * Booklet texts kept under `storageKey` (the generator's by default; each ready-made
  * design has its own). Mount a new component for a new key.

@@ -75,10 +75,12 @@ export const DS = {
   ],
   fileName: (id) => `${id}-navrh-z-kociek.pdf`,
   sheetTitle: 'Plánik na jeden papier A4',
-  sheetHint: 'Celý návod na jednom papieri. Tlač na skutočnú veľkosť (100 %).',
+  sheetHint: 'Celý návod na jednom papieri. Tlač na skutočnú veľkosť (100 %). Použijú sa aj tvoje texty z editora: nadpis, venovanie a texty ku krokom.',
   sheetButton: 'Všetky kroky na 1 strane A4 🖨️',
   zineButton: 'Skladačka: knižočka z 1 A4, bez strihania 📖',
   zineHint: 'Vytlač na šírku. Papier prelož po prerušovaných čiarach ako harmoniku (raz dozadu, raz dopredu) – vznikne malá knižočka s obalom navrchu, ktorá sa dá rozložiť a čítať zľava doprava.',
+  sheetShort: 'Na 1 stranu A4 🖨️',
+  zineShort: 'Skladačka z 1 A4 📖',
   sheetBusy: 'Pripravujem plánik…',
   sheetError: 'Plánik sa nepodarilo vytvoriť. Skús to znova.',
   sheetTexts: {

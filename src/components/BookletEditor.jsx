@@ -80,8 +80,9 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
 /**
  * Full-screen booklet editor: live preview of every PDF page (rendered with pdf.js)
  * and the texts of the selected page. Texts are stored via the custom-text API.
+ * `moreDownloads`: other PDFs made with the same texts, [{ id, label, title, run(model, custom) }].
  */
-export default function BookletEditor({ model, customApi, printLabel, onClose }) {
+export default function BookletEditor({ model, customApi, printLabel, moreDownloads = [], onClose }) {
   const { t } = useI18n();
   const { custom, set, setNoteEnabled, setTips, setStepNote, resetFields, clear } = customApi;
   const [pages, setPages] = useState([]); // [{ meta, thumb }]
@@ -92,6 +93,7 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const pdfRef = useRef(null);
   const genRef = useRef(0);
   const dialogRef = useRef(null);
@@ -196,17 +198,25 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
     };
   }, [onClose]);
 
-  // The preview uses low-resolution images; the download is built again at print quality.
-  // `twoUp`: the print layout, two A5 pages on every A4 sheet.
-  const download = async (twoUp = false) => {
+  const runDownload = async (make) => {
     setDownloading(true);
+    setDownloadFailed(false);
     try {
-      const doc = await buildInstructionsPdf(model, t, custom, { twoUp });
-      doc.save(pdfFileName(model, t, twoUp));
+      await make();
+    } catch (err) {
+      console.error(err);
+      setDownloadFailed(true);
     } finally {
       setDownloading(false);
     }
   };
+  // The preview uses low-resolution images; the download is built again at print quality.
+  // `twoUp`: the print layout, two A5 pages on every A4 sheet.
+  const download = (twoUp = false) =>
+    runDownload(async () => {
+      const doc = await buildInstructionsPdf(model, t, custom, { twoUp });
+      doc.save(pdfFileName(model, t, twoUp));
+    });
 
   const pageName = (meta) => (meta.type === 'step' ? t.editorPageNames.step(meta.step) : t.editorPageNames[meta.type]);
   const current = pages[index]?.meta ?? selected;
@@ -321,12 +331,17 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   return createPortal(
     <div className="editor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title" tabIndex={-1} ref={dialogRef}>
-        <header className="editor__bar">
+        <header className={`editor__bar${moreDownloads.length ? ' editor__bar--many' : ''}`}>
           <h2 id="editor-title" className="editor__title">
             {t.editorTitle}
             <span className="editor__name">{model.name.trim()}</span>
           </h2>
           <div className="editor__bar-actions">
+            {moreDownloads.map((d) => (
+              <button key={d.id} type="button" className="button button--soft editor__download" title={d.title} disabled={downloading} onClick={() => runDownload(() => d.run(model, custom))}>
+                {d.label}
+              </button>
+            ))}
             {printLabel && (
               <button type="button" className="button button--soft editor__download" disabled={downloading} onClick={() => download(true)}>
                 {printLabel}
@@ -340,6 +355,11 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
             </button>
           </div>
         </header>
+        {downloadFailed && (
+          <p className="editor__error editor__error--download" role="alert">
+            {t.instructionsError}
+          </p>
+        )}
 
         <div className="editor__body">
           <nav className="editor__pages" aria-label={t.editorPages}>
