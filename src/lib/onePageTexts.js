@@ -19,6 +19,7 @@ export function onePageTexts(model, base, custom) {
     dedication: oneLine(c.dedication),
     partsTitle: oneLine(c.partsTitle) || base.partsTitle,
     done: oneLine(c.finalCaption) || base.done,
+    backText: oneLine(c.backText),
     stepNotes,
   };
 }

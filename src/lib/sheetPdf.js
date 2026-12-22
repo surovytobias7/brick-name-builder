@@ -133,7 +133,7 @@ const NOTE_LINE = 1.25; // line height of a user's text, in font sizes
 
 /**
  * Break a user's text to fit `maxW` × `maxH`: the largest font (up to `size`) that fits,
- * cut short if even the smallest does not. Leaves that font set.
+ * cut short (`cut`) if even the smallest does not. Leaves that font set.
  */
 function fitNote(ctx, str, maxW, maxH, size = mm(2.8)) {
   const measure = (s) => ctx.measureText(s).width;
@@ -144,13 +144,14 @@ function fitNote(ctx, str, maxW, maxH, size = mm(2.8)) {
     if (lines.length * size * NOTE_LINE <= maxH || size <= mm(1.6)) break;
   }
   const room = Math.max(1, Math.floor(maxH / (size * NOTE_LINE)));
-  if (lines.length > room) lines = [...lines.slice(0, room - 1), clipText(lines[room - 1], maxW, measure, true)];
-  return { size, lines, h: lines.length * size * NOTE_LINE };
+  const cut = lines.length > room;
+  if (cut) lines = [...lines.slice(0, room - 1), clipText(lines[room - 1], maxW, measure, true)];
+  return { size, lines, h: lines.length * size * NOTE_LINE, cut };
 }
 
 /**
  * A step's picture with the user's note in the box: the note under the picture or to the
- * left of it, whichever leaves the picture bigger.
+ * left of it, whichever holds the whole note; if both do, whichever leaves the picture bigger.
  */
 function drawNoted(ctx, art, step, note, x, y, w, h) {
   const PAD = mm(1.5); // the pictures' own margin
@@ -161,7 +162,7 @@ function drawNoted(ctx, art, step, note, x, y, w, h) {
   const gap = mm(0.8);
   const underBox = { x, y, w, h: Math.round(h - under.h - gap) };
   const besideBox = { x: x + Math.round(w * 0.5) + gap, y, w: Math.round(w * 0.5) - gap, h };
-  const onSide = scale(besideBox.w, besideBox.h) > scale(underBox.w, underBox.h);
+  const onSide = under.cut === beside.cut ? scale(besideBox.w, besideBox.h) > scale(underBox.w, underBox.h) : under.cut;
   const [text, box] = onSide ? [beside, besideBox] : [under, underBox];
   ctx.font = `600 ${text.size}px ${BODY}`;
   ctx.fillStyle = INK;
@@ -305,6 +306,13 @@ function drawSheet(art, iconsFor, model, texts) {
   ctx.fillStyle = MUTED;
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(texts.sheetFooter, mm(M), mm(H - M + 3));
+  if (texts.backText) {
+    const room = mm(W - M * 2 - 6) - ctx.measureText(texts.sheetFooter).width;
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'right';
+    fitText(ctx, texts.backText, mm(W - M), mm(H - M + 3), room, mm(3), 600, BODY);
+    ctx.textAlign = 'left';
+  }
   return { canvas, w: W, h: H };
 }
 
@@ -344,7 +352,13 @@ function drawLeporello(art, iconsFor, model, texts) {
   ctx.drawImage(art.final(mm(pw - P * 2), mm(P + 98 - top)), mm(P), mm(top));
   ctx.fillStyle = INK;
   fitText(ctx, texts.partsTitle, mm(P), mm(P + 101), mm(pw - P * 2), mm(3.4));
-  partsBox(ctx, iconsFor(null), mm(P), mm(P + 107), mm(pw - P * 2), mm(H - P * 2 - 110), { label: mm(3) });
+  // The user's back-page text, if any, goes to the bottom of this page.
+  const back = texts.backText ? fitNote(ctx, texts.backText, mm(pw - P * 2), mm(9)) : null;
+  if (back) {
+    ctx.fillStyle = MUTED;
+    back.lines.forEach((line, i) => ctx.fillText(line, mm(P), mm(H - P) - back.h + i * back.size * NOTE_LINE));
+  }
+  partsBox(ctx, iconsFor(null), mm(P), mm(P + 107), mm(pw - P * 2), mm(H - P * 2 - (back ? 118 : 110)), { label: mm(3) });
 
   // Pages 2–4: the steps in reading order, the finished model last.
   const cells = steps.length + 1;

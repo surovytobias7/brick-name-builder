@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { buildInstructionsPdf, pdfFileName } from '../lib/instructionsPdf.js';
 import { openPdf, renderPage } from '../lib/pdfPreview.js';
 import { LIMITS, MAX_TIPS } from '../lib/customText.js';
@@ -18,7 +18,8 @@ const idle = () => new Promise((r) => (window.requestIdleCallback ? window.reque
  * One labelled text input / textarea with a character counter.
  * Typing only updates the field itself (instant); the value is handed to `onChange`
  * after a short pause or when the field loses focus, so the PDF preview is not
- * rebuilt on every keystroke.
+ * rebuilt on every keystroke. `onTyping` gets a function that hands the value over at
+ * once if it is still waiting.
  */
 function TextField({ id, label, value, placeholder, max, onChange, onTyping, area = false, rows = 4 }) {
   const Tag = area ? 'textarea' : 'input';
@@ -65,9 +66,9 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
           const next = e.target.value;
           setDraft(next);
           latest.current.draft = next;
-          onTyping?.();
           clearTimeout(timer.current);
           timer.current = setTimeout(commit, COMMIT_MS);
+          onTyping?.(() => timer.current && commit());
         }}
       />
       <span className="customize__count">
@@ -101,8 +102,10 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
   const dialogRef = useRef(null);
   const stageRef = useRef(null);
   const typingAt = useRef(0);
-  const onTyping = () => {
+  const flushTyped = useRef(null);
+  const onTyping = (flush) => {
     typingAt.current = performance.now();
+    flushTyped.current = flush;
   };
 
   const defaults = useMemo(
@@ -186,8 +189,12 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Esc closes, focus moves into the dialog, page behind does not scroll.
+  // Only once, when it opens: `onClose` is new on every edit, and running this again would
+  // take the focus out of the text field being typed in.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => e.key === 'Escape' && onCloseRef.current();
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -198,16 +205,16 @@ export default function BookletEditor({ model, customApi, printLabel, moreDownlo
       genRef.current += 1; // anything still rendering is now stale
       pdfRef.current?.destroy();
     };
-  }, [onClose]);
+  }, []);
 
   /** Run `make(texts)` with the texts as they are now, including one still being typed. */
   const runDownload = async (make) => {
     // A button can be pressed without the text field losing focus (screen readers, voice control).
-    const field = document.activeElement;
-    if (field?.matches('input, textarea')) flushSync(() => field.blur());
+    flushTyped.current?.();
     setDownloading(true);
     setDownloadFailed(false);
     try {
+      await sleep(0); // let React apply the text first
       await make(customRef.current);
     } catch (err) {
       console.error(err);

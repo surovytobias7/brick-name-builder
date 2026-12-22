@@ -148,12 +148,12 @@ test('one-page plans use the booklet texts that fit on one page, defaults elsewh
   const { EMPTY_CUSTOM } = await import('../src/lib/customText.js');
   const model = { label: 'Sob' };
   const base = { partsTitle: 'Potrebné dieliky', done: 'Hotovo!', foldHere: 'prelož' };
-  const plain = { ...base, title: 'Sob', subtitle: '', dedication: '', stepNotes: {} };
+  const plain = { ...base, title: 'Sob', subtitle: '', dedication: '', backText: '', stepNotes: {} };
   assert.deepEqual(onePageTexts(model, base, undefined), plain);
   assert.deepEqual(onePageTexts(model, base, EMPTY_CUSTOM), plain);
-  const own = onePageTexts(model, base, { ...EMPTY_CUSTOM, coverTitle: ' Sob pre Žofku ', dedication: 'Všetko najlepšie', finalCaption: 'Je hotový', stepNotes: { 2: 'Pozor', 3: '  ' } });
+  const own = onePageTexts(model, base, { ...EMPTY_CUSTOM, coverTitle: ' Sob pre Žofku ', dedication: 'Všetko najlepšie', finalCaption: 'Je hotový', backText: 'Postavené pre Leu', stepNotes: { 2: 'Pozor', 3: '  ' } });
   assert.equal(onePageTexts(model, base, { ...EMPTY_CUSTOM, coverSubtitle: 'a\nb\n\nc' }).subtitle, 'a b c');
-  assert.deepEqual(own, { ...plain, title: 'Sob pre Žofku', dedication: 'Všetko najlepšie', done: 'Je hotový', stepNotes: { 2: 'Pozor' } });
+  assert.deepEqual(own, { ...plain, title: 'Sob pre Žofku', dedication: 'Všetko najlepšie', done: 'Je hotový', backText: 'Postavené pre Leu', stepNotes: { 2: 'Pozor' } });
 });
 
 test('texts wrap into lines that fit, long words and own line breaks included', async () => {
