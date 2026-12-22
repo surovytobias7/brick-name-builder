@@ -4,13 +4,14 @@ import { CUSTOM_TEXT_KEY } from '../lib/customText.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 import { DESIGN_MODELS, ALL_COLORS } from './model.js';
 import { DS } from './strings.js';
+import SheetBox from './SheetBox.jsx';
 
 const DesignView = lazy(() => import('./DesignView.jsx'));
 
-/** Brick colours of a model, most used first. */
+/** Brick colours of a model (all piece colours for a model of special pieces), most used first. */
 function brickColors(model) {
   return model.inventory
-    .filter((i) => i.kind === 'brick')
+    .filter((i) => i.kind === 'brick' || i.kind === 'part')
     .reduce((acc, i) => {
       const hit = acc.find((x) => x.color === i.color);
       if (hit) hit.count += i.count;
@@ -23,7 +24,7 @@ function brickColors(model) {
 const Swatch = ({ color }) => <span className="inventory-item__swatch" style={{ '--swatch': ALL_COLORS[color] ?? '#b9bcc6' }} aria-hidden="true" />;
 
 /**
- * "Designs" tab: seven models rebuilt from photos of real builds. Their bricks and
+ * "Designs" tab: eight models rebuilt from photos of real builds. Their bricks and
  * colours are fixed; only the booklet texts can be changed (kept per design).
  */
 export default function DesignsStudio({ designId, onDesign, side, onSide }) {
@@ -65,8 +66,15 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
 
         <dl className="summary">
           {[
-            [DS.statBricks, model.brickCount],
-            [DS.statDecos, model.decoCount],
+            ...(model.kind === 'parts'
+              ? [
+                  [DS.statPieces, model.totalPieces],
+                  [DS.statSteps, model.steps.length],
+                ]
+              : [
+                  [DS.statBricks, model.brickCount],
+                  [DS.statDecos, model.decoCount],
+                ]),
             [DS.statSize, DS.sizeValue(model.bp.w, model.bp.h), DS.sizeTitle(model.bp.w, model.bp.h)],
           ].map(([label, value, title]) => (
             <div className="summary__item" key={label} title={title}>
@@ -77,7 +85,7 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
         </dl>
 
         <div className="card design-info">
-          <h2 className="card__title">{DS.colorsTitle}</h2>
+          <h2 className="card__title">{model.kind === 'parts' ? DS.partsColorsTitle : DS.colorsTitle}</h2>
           <ul className="design-info__list">
             {colors.map((c) => (
               <li key={c.color}>
@@ -87,26 +95,34 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
               </li>
             ))}
           </ul>
-          <h3 className="design-info__subtitle">{DS.decosTitle}</h3>
-          <ul className="design-info__list">
-            {decos.map((d) => (
-              <li key={d.key}>
-                <Swatch color={d.color} />
-                <span>{DS.pieceLabel(d)}</span>
-                <span className="design-info__count">{d.count}×</span>
-              </li>
-            ))}
-          </ul>
-          <h3 className="design-info__subtitle">{DS.basesTitle}</h3>
-          <ul className="design-info__list">
-            {bases.map((b) => (
-              <li key={b.key}>
-                <Swatch color={b.color} />
-                <span>{DS.pieceLabel(b)}</span>
-                <span className="design-info__count">{b.count}×</span>
-              </li>
-            ))}
-          </ul>
+          {decos.length > 0 && (
+            <>
+              <h3 className="design-info__subtitle">{DS.decosTitle}</h3>
+              <ul className="design-info__list">
+                {decos.map((d) => (
+                  <li key={d.key}>
+                    <Swatch color={d.color} />
+                    <span>{DS.pieceLabel(d)}</span>
+                    <span className="design-info__count">{d.count}×</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {bases.length > 0 && (
+            <>
+              <h3 className="design-info__subtitle">{DS.basesTitle}</h3>
+              <ul className="design-info__list">
+                {bases.map((b) => (
+                  <li key={b.key}>
+                    <Swatch color={b.color} />
+                    <span>{DS.pieceLabel(b)}</span>
+                    <span className="design-info__count">{b.count}×</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
 
         {/* A new key per design: its own booklet texts, editor closed. */}
@@ -115,11 +131,12 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
           model={model}
           storageKey={`${CUSTOM_TEXT_KEY}-design-${model.id}`}
           title={DS.buildTitle}
-          hint={DS.buildHint}
+          hint={model.kind === 'parts' ? DS.partsBuildHint : DS.buildHint}
           printLabel={DS.printLabel}
           printShort={DS.printShort}
           printHint={DS.printHint}
         />
+        <SheetBox key={`sheet-${model.id}`} model={model} />
       </aside>
 
       <section className="studio__stage" aria-label={model.label}>

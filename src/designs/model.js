@@ -3,6 +3,8 @@
 import { COLORS, PART_NUMBERS, STUD_CM, PLATE_CM, BRICK_CM, dimsKey } from '../lib/layout.js';
 import { DESIGN_COLORS, DESIGNS } from './data.js';
 import { DS } from './strings.js';
+import { REINDEER } from './reindeer.js';
+import { partsDesignModel } from './partsModel.js';
 
 /** Every colour a design may use: the generator palette plus the extra design colours. */
 export const ALL_COLORS = { ...COLORS, ...DESIGN_COLORS };
@@ -152,4 +154,7 @@ export function checkDesign(design) {
   return problems;
 }
 
-export const DESIGN_MODELS = DESIGNS.map(designModel);
+/** Models made of special pieces (slopes, brackets…), listed after the letter designs. */
+export const PART_DESIGNS = [REINDEER];
+
+export const DESIGN_MODELS = [...DESIGNS.map(designModel), ...PART_DESIGNS.map(partsDesignModel)];
