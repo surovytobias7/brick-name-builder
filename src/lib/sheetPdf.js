@@ -428,7 +428,7 @@ export async function buildSheetPdf(model, layout, texts, custom) {
 /** The page as a canvas with its size in mm: { canvas, w, h }. */
 export async function renderSheet(model, layout, baseTexts, custom) {
   const texts = onePageTexts(model, baseTexts, custom);
-  const written = [texts.title, texts.subtitle, texts.dedication, texts.partsTitle, texts.done, texts.sheetFooter, texts.foldHere, ...Object.values(texts.stepNotes)];
+  const written = [texts.title, texts.subtitle, texts.dedication, texts.partsTitle, texts.done, texts.backText, texts.sheetFooter, texts.foldHere, ...Object.values(texts.stepNotes)];
   await loadFonts(`0123456789 ${texts.pieces(5)} ${texts.steps(5)} ${written.join(' ')}`);
   const art = await artFor(model);
   const iconCache = new Map();
