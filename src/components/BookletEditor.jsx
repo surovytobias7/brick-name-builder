@@ -17,30 +17,29 @@ const idle = () => new Promise((r) => (window.requestIdleCallback ? window.reque
 /**
  * One labelled text input / textarea with a character counter.
  * Typing only updates the field itself (instant); the value is handed to `onChange`
- * after a short pause or when the field loses focus, so the PDF preview is not
- * rebuilt on every keystroke.
+ * after a short pause, when the field loses focus or when it disappears (page switch,
+ * dialog closed), so the PDF preview is not rebuilt on every keystroke. `onTyping` gets
+ * { commit, drop }: hand over a text that is still waiting, or forget it.
  */
 function TextField({ id, label, value, placeholder, max, onChange, onTyping, area = false, rows = 4 }) {
   const Tag = area ? 'textarea' : 'input';
-  const [draft, setDraft] = useState(value);
-  const focused = useRef(false);
+  const [draft, setDraft] = useState(null); // typed but not handed over yet; null = nothing waiting
   const timer = useRef(null);
-  const latest = useRef({ draft: value, value, onChange });
+  const latest = useRef(null);
   latest.current = { draft, value, onChange };
+  const text = draft ?? value;
 
-  // Outside changes (reset buttons, another page) replace the draft unless the user is typing here.
-  useEffect(() => {
-    if (!focused.current) setDraft(value);
-  }, [value]);
-
-  const commit = () => {
+  const drop = () => {
     clearTimeout(timer.current);
-    timer.current = null;
-    const { draft: d, value: v, onChange: change } = latest.current;
-    if (d !== v) change(d);
+    latest.current.draft = null;
+    setDraft(null);
   };
-  // Save a pending edit if the field disappears (page switch, dialog closed).
-  useEffect(() => () => timer.current && commit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const commit = () => {
+    const { draft: d, value: v, onChange: change } = latest.current;
+    drop();
+    if (d !== null && d !== v) change(d);
+  };
+  useEffect(() => commit, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="field">
@@ -53,25 +52,19 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
         {...(area ? { rows } : { type: 'text' })}
         maxLength={max}
         placeholder={placeholder}
-        value={draft}
-        onFocus={() => {
-          focused.current = true;
-        }}
-        onBlur={() => {
-          focused.current = false;
-          commit();
-        }}
+        value={text}
+        onBlur={commit}
         onChange={(e) => {
           const next = e.target.value;
           setDraft(next);
           latest.current.draft = next;
-          onTyping?.();
           clearTimeout(timer.current);
           timer.current = setTimeout(commit, COMMIT_MS);
+          onTyping?.({ commit, drop });
         }}
       />
       <span className="customize__count">
-        {draft.length}/{max}
+        {text.length}/{max}
       </span>
     </div>
   );
@@ -80,10 +73,13 @@ function TextField({ id, label, value, placeholder, max, onChange, onTyping, are
 /**
  * Full-screen booklet editor: live preview of every PDF page (rendered with pdf.js)
  * and the texts of the selected page. Texts are stored via the custom-text API.
+ * `moreDownloads`: other PDFs made with the same texts, [{ id, label, title, run(model, custom) }].
  */
-export default function BookletEditor({ model, customApi, printLabel, onClose }) {
+export default function BookletEditor({ model, customApi, printLabel, moreDownloads = [], onClose }) {
   const { t } = useI18n();
-  const { custom, set, setNoteEnabled, setTips, setStepNote, resetFields, clear } = customApi;
+  const { custom, set, setNoteEnabled, editTips, setStepNote, resetFields, clear } = customApi;
+  const customRef = useRef(custom);
+  customRef.current = custom;
   const [pages, setPages] = useState([]); // [{ meta, thumb }]
   const [selected, setSelected] = useState({ type: 'cover' });
   const selectedRef = useRef(selected);
@@ -92,13 +88,17 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const pdfRef = useRef(null);
   const genRef = useRef(0);
+  const largeRef = useRef(0);
   const dialogRef = useRef(null);
   const stageRef = useRef(null);
   const typingAt = useRef(0);
-  const onTyping = () => {
+  const typed = useRef(null); // the text field typed in last
+  const onTyping = (field) => {
     typingAt.current = performance.now();
+    typed.current = field;
   };
 
   const defaults = useMemo(
@@ -116,6 +116,12 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   );
 
   const largeWidth = () => Math.min(1600, Math.round((stageRef.current?.clientWidth || 900) * Math.min(window.devicePixelRatio || 1, 2)));
+  /** Show page `n` large, unless another page is asked for before it is ready. */
+  const showLarge = async (pdf, n) => {
+    const request = ++largeRef.current;
+    const url = await renderPage(pdf, n, largeWidth());
+    if (request === largeRef.current) setLarge(url);
+  };
 
   // Rebuild the PDF (debounced) whenever the design or a text changes.
   useEffect(() => {
@@ -126,7 +132,10 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
         const doc = await buildInstructionsPdf(model, t, custom, { preview: true });
         if (gen !== genRef.current) return;
         const pdf = await openPdf(doc.output('arraybuffer'));
-        if (gen !== genRef.current) return;
+        if (gen !== genRef.current) {
+          pdf.destroy(); // replaced or closed meanwhile: nobody else knows this document
+          return;
+        }
         // Release the previous document a little later: its thumbnails may still be rendering.
         const previous = pdfRef.current;
         if (previous) setTimeout(() => previous.destroy(), 4000);
@@ -137,9 +146,8 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
         setFailed(false);
         // The page being looked at comes first; thumbnails follow.
         const current = Math.max(0, doc.pageMeta.findIndex((m) => sameMeta(m, selectedRef.current)));
-        const largeUrl = await renderPage(pdf, current + 1, largeWidth());
+        await showLarge(pdf, current + 1);
         if (gen !== genRef.current) return;
-        setLarge(largeUrl);
         setBusy(false);
         // Thumbnails: the current page first, the rest in idle time and never while typing.
         const order = [current + 1, ...Array.from({ length: pdf.numPages }, (_, i) => i + 1).filter((n) => n !== current + 1)];
@@ -171,19 +179,16 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   const index = Math.max(0, pages.findIndex((p) => sameMeta(p.meta, selected)));
   useEffect(() => {
     const pdf = pdfRef.current;
-    if (!pdf || !pages.length) return undefined;
-    let cancelled = false;
-    renderPage(pdf, index + 1, largeWidth())
-      .then((url) => !cancelled && setLarge(url))
-      .catch(() => {}); // a newer preview replaced this document
-    return () => {
-      cancelled = true;
-    };
+    if (pdf && pages.length) showLarge(pdf, index + 1).catch(() => {}); // a newer preview replaced this document
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dialog behaviour: Esc closes, focus moves into the dialog, page behind does not scroll.
+  // Only once, when it opens: `onClose` is new on every edit, and running this again would
+  // take the focus out of the text field being typed in.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => e.key === 'Escape' && onCloseRef.current();
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -192,33 +197,54 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
       genRef.current += 1; // anything still rendering is now stale
+      largeRef.current += 1;
       pdfRef.current?.destroy();
     };
-  }, [onClose]);
+  }, []);
 
-  // The preview uses low-resolution images; the download is built again at print quality.
-  // `twoUp`: the print layout, two A5 pages on every A4 sheet.
-  const download = async (twoUp = false) => {
+  /** Run `make(texts)` with the texts as they are now, including one still being typed. */
+  const runDownload = async (make) => {
+    // A button can be pressed without the text field losing focus (screen readers, voice control).
+    typed.current?.commit();
     setDownloading(true);
+    setDownloadFailed(false);
     try {
-      const doc = await buildInstructionsPdf(model, t, custom, { twoUp });
-      doc.save(pdfFileName(model, t, twoUp));
+      await sleep(0); // let React apply the text first
+      await make(customRef.current);
+    } catch (err) {
+      console.error(err);
+      setDownloadFailed(true);
     } finally {
       setDownloading(false);
     }
   };
+  // The preview uses low-resolution images; the download is built again at print quality.
+  // `twoUp`: the print layout, two A5 pages on every A4 sheet.
+  const download = (twoUp = false) =>
+    runDownload(async (texts) => {
+      const doc = await buildInstructionsPdf(model, t, texts, { twoUp });
+      doc.save(pdfFileName(model, t, twoUp));
+    });
 
   const pageName = (meta) => (meta.type === 'step' ? t.editorPageNames.step(meta.step) : t.editorPageNames[meta.type]);
   const current = pages[index]?.meta ?? selected;
-  const tips = custom.tips ?? model.pdfTips ?? t.pdfTips;
+  const defaultTips = model.pdfTips ?? t.pdfTips;
+  const tips = custom.tips ?? defaultTips;
+  const changeTips = (edit) => editTips((own) => edit(own ?? defaultTips));
 
   const addNotePage = () => {
     setNoteEnabled(true);
     setSelected({ type: 'note' });
   };
   const removeNotePage = () => {
+    typed.current?.drop();
     setNoteEnabled(false);
     setSelected({ type: 'cover' });
+  };
+
+  const resetTexts = (reset) => {
+    typed.current?.drop(); // a text still waiting would come back after the reset
+    reset();
   };
 
   let fields = null;
@@ -265,15 +291,22 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
                 max={LIMITS.tip}
                 area
                 rows={2}
-                onChange={(v) => setTips(tips.map((x, j) => (j === i ? v : x)))}
+                onChange={(v) => changeTips((list) => list.map((x, j) => (j === i ? v : x)))}
               />
-              <button type="button" className="editor__tip-remove" onClick={() => setTips(tips.filter((_, j) => j !== i))}>
+              <button
+                type="button"
+                className="editor__tip-remove"
+                onClick={() => {
+                  typed.current?.commit(); // before the rows below move up
+                  changeTips((list) => list.filter((_, j) => j !== i));
+                }}
+              >
                 {t.removeTip}
               </button>
             </div>
           ))}
           {tips.length < MAX_TIPS && (
-            <button type="button" className="editor__add" onClick={() => setTips([...tips, ''])}>
+            <button type="button" className="editor__add" onClick={() => changeTips((list) => [...list, ''])}>
               {t.addTip}
             </button>
           )}
@@ -321,12 +354,17 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
   return createPortal(
     <div className="editor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title" tabIndex={-1} ref={dialogRef}>
-        <header className="editor__bar">
+        <header className={`editor__bar${moreDownloads.length ? ' editor__bar--many' : ''}`}>
           <h2 id="editor-title" className="editor__title">
             {t.editorTitle}
             <span className="editor__name">{model.name.trim()}</span>
           </h2>
           <div className="editor__bar-actions">
+            {moreDownloads.map((d) => (
+              <button key={d.id} type="button" className="button button--soft editor__download" title={d.title} disabled={downloading} onClick={() => runDownload((texts) => d.run(model, texts))}>
+                {d.label}
+              </button>
+            ))}
             {printLabel && (
               <button type="button" className="button button--soft editor__download" disabled={downloading} onClick={() => download(true)}>
                 {printLabel}
@@ -340,6 +378,11 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
             </button>
           </div>
         </header>
+        {downloadFailed && (
+          <p className="editor__error editor__error--download" role="alert">
+            {t.instructionsError}
+          </p>
+        )}
 
         <div className="editor__body">
           <nav className="editor__pages" aria-label={t.editorPages}>
@@ -383,16 +426,17 @@ export default function BookletEditor({ model, customApi, printLabel, onClose })
               {t.editorTexts}
               <span>{pageName(current)}</span>
             </h3>
-            {fields}
+            {/* New fields for every page: a text still waiting is saved to the page it was typed on. */}
+            <React.Fragment key={`${current.type}-${current.step ?? 0}`}>{fields}</React.Fragment>
             <div className="editor__fields-footer">
               <p className="field__help">{t.editorDefaultHint}</p>
               <div className="editor__resets">
                 {resetPage && (
-                  <button type="button" className="customize__clear" onClick={resetPage}>
+                  <button type="button" className="customize__clear" onClick={() => resetTexts(resetPage)}>
                     {t.resetPage}
                   </button>
                 )}
-                <button type="button" className="customize__clear" onClick={clear}>
+                <button type="button" className="customize__clear" onClick={() => resetTexts(clear)}>
                   {t.resetAll}
                 </button>
               </div>

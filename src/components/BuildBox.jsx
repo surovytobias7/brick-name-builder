@@ -8,8 +8,9 @@ const BookletEditor = lazy(() => import('./BookletEditor.jsx'));
 /**
  * "Build it" card: open the booklet editor (preview + custom texts) or download the PDF.
  * `storageKey` keeps the texts of a ready-made design apart from the generator's.
+ * `editorDownloads`: more downloads for the editor, [{ id, label, title, run(model, custom) }].
  */
-export default function BuildBox({ model, storageKey, title, hint, printLabel, printShort, printHint }) {
+export default function BuildBox({ model, storageKey, title, hint, printLabel, printShort, printHint, editorDownloads }) {
   const { t } = useI18n();
   const [status, setStatus] = useState('idle');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -84,6 +85,7 @@ export default function BuildBox({ model, storageKey, title, hint, printLabel, p
             model={model}
             customApi={customApi}
             printLabel={printLabel && (printShort ?? printLabel)}
+            moreDownloads={editorDownloads}
             onClose={() => setEditorOpen(false)}
           />
         </Suspense>

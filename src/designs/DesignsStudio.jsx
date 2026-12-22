@@ -5,8 +5,15 @@ import { useI18n } from '../i18n/I18nProvider.jsx';
 import { DESIGN_MODELS, ALL_COLORS } from './model.js';
 import { DS } from './strings.js';
 import SheetBox from './SheetBox.jsx';
+import { downloadSheet } from './downloadSheet.js';
 
 const DesignView = lazy(() => import('./DesignView.jsx'));
+
+/** One-page plans offered in the booklet editor next to the booklet itself. */
+const EDITOR_DOWNLOADS = [
+  { id: 'sheet', label: DS.sheetShort, title: DS.sheetButton, run: (model, custom) => downloadSheet(model, 'sheet', custom) },
+  { id: 'zine', label: DS.zineShort, title: DS.zineButton, run: (model, custom) => downloadSheet(model, 'zine', custom) },
+];
 
 /** Brick colours of a model (all piece colours for a model of special pieces), most used first. */
 function brickColors(model) {
@@ -30,6 +37,7 @@ const Swatch = ({ color }) => <span className="inventory-item__swatch" style={{ 
 export default function DesignsStudio({ designId, onDesign, side, onSide }) {
   const { t } = useI18n();
   const model = DESIGN_MODELS.find((m) => m.id === designId) ?? DESIGN_MODELS[0];
+  const storageKey = `${CUSTOM_TEXT_KEY}-design-${model.id}`;
   const colors = brickColors(model);
   const decos = model.inventory.filter((i) => i.kind === 'deco');
   const bases = model.inventory.filter((i) => i.kind === 'baseplate');
@@ -129,14 +137,15 @@ export default function DesignsStudio({ designId, onDesign, side, onSide }) {
         <BuildBox
           key={model.id}
           model={model}
-          storageKey={`${CUSTOM_TEXT_KEY}-design-${model.id}`}
+          storageKey={storageKey}
           title={DS.buildTitle}
           hint={model.kind === 'parts' ? DS.partsBuildHint : DS.buildHint}
           printLabel={DS.printLabel}
           printShort={DS.printShort}
           printHint={DS.printHint}
+          editorDownloads={EDITOR_DOWNLOADS}
         />
-        <SheetBox key={`sheet-${model.id}`} model={model} />
+        <SheetBox key={`sheet-${model.id}`} model={model} storageKey={storageKey} />
       </aside>
 
       <section className="studio__stage" aria-label={model.label}>

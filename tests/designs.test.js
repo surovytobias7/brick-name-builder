@@ -142,3 +142,33 @@ test('left and right wedged bricks are told apart with their LDraw numbers', asy
   assert.equal(w.part({ cut: [0, 0] }), '29119');
   assert.notEqual(partKey('wedgedBrick', { cut: [1, 0] }), partKey('wedgedBrick', { cut: [0, 0] }));
 });
+
+test('one-page plans use the booklet texts that fit on one page, defaults elsewhere', async () => {
+  const { onePageTexts } = await import('../src/lib/onePageTexts.js');
+  const { EMPTY_CUSTOM } = await import('../src/lib/customText.js');
+  const model = { label: 'Sob' };
+  const base = { partsTitle: 'Potrebné dieliky', done: 'Hotovo!', foldHere: 'prelož' };
+  const plain = { ...base, title: 'Sob', subtitle: '', dedication: '', backText: '', stepNotes: {} };
+  assert.deepEqual(onePageTexts(model, base, undefined), plain);
+  assert.deepEqual(onePageTexts(model, base, EMPTY_CUSTOM), plain);
+  const own = onePageTexts(model, base, { ...EMPTY_CUSTOM, coverTitle: ' Sob pre Žofku ', dedication: 'Všetko najlepšie', finalCaption: 'Je hotový', backText: 'Postavené pre Leu', stepNotes: { 2: 'Pozor', 3: '  ' } });
+  assert.equal(onePageTexts(model, base, { ...EMPTY_CUSTOM, coverSubtitle: 'a\nb\n\nc' }).subtitle, 'a b c');
+  assert.deepEqual(own, { ...plain, title: 'Sob pre Žofku', dedication: 'Všetko najlepšie', done: 'Je hotový', backText: 'Postavené pre Leu', stepNotes: { 2: 'Pozor' } });
+});
+
+test('texts wrap into lines that fit, long words and own line breaks included', async () => {
+  const { wrapLines } = await import('../src/lib/onePageTexts.js');
+  const wrap = (s, w) => wrapLines(s, w, (x) => x.length);
+  assert.deepEqual(wrap('jeden dva tri', 9), ['jeden dva', 'tri']);
+  assert.deepEqual(wrap('a\nb', 9), ['a', 'b']);
+  assert.deepEqual(wrap('ab nekonecneslovo x', 6), ['ab', 'nekone', 'cneslo', 'vo x']);
+  for (const line of wrap('Spojku drž tak, aby výstupky mierili dopredu.', 12)) assert.ok(line.length <= 12, line);
+});
+
+test('a text too long for its line is cut with an ellipsis that still fits', async () => {
+  const { clipText } = await import('../src/lib/onePageTexts.js');
+  const len = (x) => x.length;
+  assert.equal(clipText('Hotovo!', 7, len), 'Hotovo!');
+  assert.equal(clipText('Hotovo, sobík', 7, len), 'Hotovo…');
+  assert.equal(clipText('dva', 3, len, true), 'dv…');
+});
