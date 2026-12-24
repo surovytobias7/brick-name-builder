@@ -10,12 +10,12 @@ description: Check a change to Brick Name Builder by running the real site and t
 3. Open it in a real browser with the browser tool you have (T3 preview, or Playwright with the installed Chrome or Edge). Check the browser console for errors on every page you open.
 4. Walk through what the change touches, and always this path:
    - `/?name=LIAM`: the preview shows LIAM and the piece list is not empty;
-   - switch to 3D: the letters appear;
+   - 3D is the default: the letters appear. Switch to 2D and back, and both show the name;
    - download the PDF: its parts list matches the page. The baseplate is in the list but not in the total.
 5. Try to break it:
    - an empty name, one letter, 20 letters (`/?name=WWWWWWWWWWWWWWWWWWWW`), a name with a space, letters with accents;
    - nonsense in the URL: `/?name=%3Cimg%20src%3Dx%3E&plate=9999x1&size=zz&palette=nope`;
-   - switch quickly between flat and 3D, reload in the middle;
+   - switch quickly between 2D and 3D, reload in the middle;
    - 360 px width: nothing scrolls sideways;
    - the same screen in `/es.html` and `/sk.html`.
 6. For a change to letters, layout or designs, also run `npm run check:names`.

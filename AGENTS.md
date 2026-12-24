@@ -18,6 +18,6 @@ npm run preview              # serve dist/
 ## Rules
 
 - Before calling a change done, follow [.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md) and say what you saw.
-- Every text exists in English, Spanish and Slovak: `src/i18n/strings.js` for the app, `site/copy/` for the static pages. Change all three.
-- The preview, the piece list and the PDF come from the same layout (`src/lib/layout.js`). Never let them disagree.
+- Every text exists in English, Spanish and Slovak: `src/i18n/strings.js` for the app, `site/copy/` for the static pages. Change all three. The Designs tab is Slovak only for now (`src/designs/strings.js`).
+- The preview, the piece list and the PDF of a name come from the same layout (`src/lib/layout.js`), those of a design from the same model (`src/designs/`). Never let them disagree.
 - Merging to `main` deploys to GitHub Pages at once.
