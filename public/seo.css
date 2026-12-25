@@ -658,4 +658,22 @@ body:has(> article.site-seo) {
     padding: 0.45rem 0.4rem;
     overflow-wrap: anywhere;
   }
+
+  /* Headings wrap between words, so four columns fit on a phone. */
+  .seo-table thead th {
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+}
+
+/* Smallest phones: keep whole words in the four-column size table. */
+@media (max-width: 340px) {
+  .seo-table {
+    font-size: 0.8rem;
+  }
+
+  .seo-table td,
+  .seo-table th {
+    padding-inline: 0.3rem;
+  }
 }
